@@ -1,0 +1,15 @@
+{
+    "metadata": {
+        "description": "Normal PowerShell usage - benign (no download activity)",
+        "should_match_rules": [],
+        "log_source": {"category": "process_creation", "product": "windows"}
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "CommandLine": "powershell.exe -Command \"Get-Process | Sort-Object CPU -Descending\"",
+            "ParentImage": "C:\\Windows\\explorer.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

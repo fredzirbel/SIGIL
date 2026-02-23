@@ -1,0 +1,21 @@
+{
+    "metadata": {
+        "description": "AWS root account console login - malicious",
+        "should_match_rules": ["b7f3d0a2-e4c8-4916-a5b7-8d2f1c3e9a45"],
+        "log_source": {"product": "aws", "service": "cloudtrail"}
+    },
+    "events": [
+        {
+            "eventName": "ConsoleLogin",
+            "userIdentity": {
+                "type": "Root",
+                "arn": "arn:aws:iam::123456789012:root"
+            },
+            "responseElements": {
+                "ConsoleLogin": "Success"
+            },
+            "sourceIPAddress": "203.0.113.50",
+            "eventTime": "2025-01-15T08:30:00Z"
+        }
+    ]
+}

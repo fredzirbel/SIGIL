@@ -1,0 +1,29 @@
+title: Mimikatz Credential Dumping Execution
+id: a642964e-bead-4bed-8910-1bb4f31903f4
+status: stable
+level: critical
+description: >
+    Detects execution of Mimikatz or commands commonly associated with
+    Mimikatz credential dumping activity.
+author: Fred Zirbel
+date: 2025/01/15
+tags:
+    - attack.credential_access
+    - attack.t1003.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_binary:
+        Image|endswith: '\mimikatz.exe'
+    selection_commands:
+        CommandLine|contains:
+            - 'sekurlsa::logonpasswords'
+            - 'sekurlsa::wdigest'
+            - 'lsadump::sam'
+            - 'lsadump::dcsync'
+            - 'privilege::debug'
+            - 'token::elevate'
+    condition: selection_binary or selection_commands
+falsepositives:
+    - Legitimate penetration testing with proper authorization

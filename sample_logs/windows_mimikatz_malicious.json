@@ -1,0 +1,15 @@
+{
+    "metadata": {
+        "description": "Mimikatz credential dumping execution - malicious",
+        "should_match_rules": ["a642964e-bead-4bed-8910-1bb4f31903f4"],
+        "log_source": {"category": "process_creation", "product": "windows"}
+    },
+    "events": [
+        {
+            "Image": "C:\\Temp\\mimikatz.exe",
+            "CommandLine": "mimikatz.exe privilege::debug sekurlsa::logonpasswords exit",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

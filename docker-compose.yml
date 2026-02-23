@@ -1,0 +1,12 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./rules:/app/rules:ro
+      - ./config:/app/config:ro
+      - ./sample_logs:/app/sample_logs:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped

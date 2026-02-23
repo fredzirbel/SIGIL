@@ -1,0 +1,11 @@
+title: Test Rule - Bad UUID
+id: not-a-valid-uuid
+status: test
+level: medium
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        CommandLine|contains: 'test'
+    condition: selection

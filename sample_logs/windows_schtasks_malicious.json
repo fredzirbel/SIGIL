@@ -1,0 +1,15 @@
+{
+    "metadata": {
+        "description": "Scheduled task creation for persistence - malicious",
+        "should_match_rules": ["7dcd1a10-f2c5-4927-abc6-1a27e4a5a428"],
+        "log_source": {"category": "process_creation", "product": "windows"}
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\schtasks.exe",
+            "CommandLine": "schtasks.exe /create /tn \"UpdateService\" /tr \"C:\\Temp\\backdoor.exe\" /sc onlogon /ru SYSTEM",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "NT AUTHORITY\\SYSTEM"
+        }
+    ]
+}

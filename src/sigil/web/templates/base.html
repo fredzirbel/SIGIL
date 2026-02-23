@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SIGIL Dashboard{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">
+            SIGIL <span>&mdash; Detection-as-Code Dashboard</span>
+        </div>
+        <ul class="navbar-links">
+            <li><a href="/" class="{% if active_page == 'dashboard' %}active{% endif %}">Coverage</a></li>
+            <li><a href="/rules" class="{% if active_page == 'rules' %}active{% endif %}">Rules</a></li>
+            <li><a href="/api/coverage">API</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+
+    <footer class="footer">
+        SIGIL v{{ version }} &mdash; Sigma Intelligence Governance &amp; Integration Layer
+    </footer>
+
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

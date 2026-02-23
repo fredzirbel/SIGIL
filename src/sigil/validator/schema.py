@@ -1,0 +1,203 @@
+"""Sigma rule YAML validation against the Sigma specification.
+
+Validates required fields, UUID format, ATT&CK tag syntax, and detection
+structure without relying on pySigma — demonstrating direct knowledge of
+the Sigma rule specification.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from pathlib import Path
+
+import yaml
+
+from sigil.models import SigmaRule, ValidationResult
+
+# ATT&CK tag pattern: attack.tXXXX or attack.tXXXX.XXX or attack.tactic_name
+ATTACK_TAG_RE = re.compile(r"^attack\.(t\d{4}(\.\d{3})?|[a-z_]+)$", re.IGNORECASE)
+
+REQUIRED_FIELDS = {"title", "id", "logsource", "detection", "level", "status"}
+VALID_STATUSES = {"experimental", "test", "stable"}
+VALID_LEVELS = {"informational", "low", "medium", "high", "critical"}
+
+
+def validate_rule_file(path: Path) -> ValidationResult:
+    """Validate a single Sigma YAML rule file.
+
+    Args:
+        path: Path to the .yml Sigma rule file.
+
+    Returns:
+        ValidationResult with errors and warnings.
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    # --- Parse YAML ---
+    try:
+        with open(path) as f:
+            raw = yaml.safe_load(f)
+    except FileNotFoundError:
+        return ValidationResult(
+            rule_path=str(path), valid=False, errors=[f"File not found: {path}"]
+        )
+    except yaml.YAMLError as exc:
+        return ValidationResult(
+            rule_path=str(path), valid=False, errors=[f"YAML parse error: {exc}"]
+        )
+
+    if not isinstance(raw, dict):
+        return ValidationResult(
+            rule_path=str(path), valid=False, errors=["File does not contain a YAML mapping"]
+        )
+
+    # --- Required fields ---
+    for field in REQUIRED_FIELDS:
+        if field not in raw:
+            errors.append(f"Missing required field: '{field}'")
+
+    if errors:
+        return ValidationResult(rule_path=str(path), valid=False, errors=errors)
+
+    # --- Field-level validation ---
+    errors, warnings = _validate_fields(raw, errors, warnings)
+
+    # --- Detection structure ---
+    errors = _validate_detection(raw.get("detection", {}), errors)
+
+    # --- ATT&CK tags ---
+    warnings = _validate_tags(raw.get("tags", []), warnings)
+
+    valid = len(errors) == 0
+
+    return ValidationResult(rule_path=str(path), valid=valid, errors=errors, warnings=warnings)
+
+
+def parse_rule_file(path: Path) -> SigmaRule:
+    """Parse a Sigma YAML file into a SigmaRule model.
+
+    Args:
+        path: Path to the .yml Sigma rule file.
+
+    Returns:
+        Parsed SigmaRule model.
+
+    Raises:
+        ValueError: If the file cannot be parsed or is missing required fields.
+    """
+    with open(path) as f:
+        raw = yaml.safe_load(f)
+
+    if not isinstance(raw, dict):
+        raise ValueError(f"File does not contain a YAML mapping: {path}")
+
+    return SigmaRule(
+        title=raw["title"],
+        id=raw["id"],
+        status=raw["status"],
+        level=raw["level"],
+        description=raw.get("description", ""),
+        author=raw.get("author", ""),
+        date=str(raw.get("date", "")),
+        logsource=raw["logsource"],
+        detection=raw["detection"],
+        tags=raw.get("tags", []),
+        falsepositives=raw.get("falsepositives", []),
+        file_path=str(path),
+    )
+
+
+def validate_directory(rules_dir: Path) -> list[ValidationResult]:
+    """Validate all Sigma YAML files in a directory tree.
+
+    Args:
+        rules_dir: Root directory containing .yml rule files.
+
+    Returns:
+        List of ValidationResult for each rule file found.
+    """
+    results: list[ValidationResult] = []
+    for path in sorted(rules_dir.rglob("*.yml")):
+        results.append(validate_rule_file(path))
+    return results
+
+
+# ---------------------------------------------------------------------------
+# Internal helpers
+# ---------------------------------------------------------------------------
+
+
+def _validate_fields(
+    raw: dict, errors: list[str], warnings: list[str],
+) -> tuple[list[str], list[str]]:
+    """Validate individual field values."""
+    # UUID format
+    rule_id = raw.get("id", "")
+    try:
+        uuid.UUID(str(rule_id))
+    except ValueError:
+        errors.append(f"Invalid UUID format for 'id': '{rule_id}'")
+
+    # Status enum
+    status = str(raw.get("status", "")).lower()
+    if status not in VALID_STATUSES:
+        errors.append(f"Invalid status '{status}'. Must be one of: {', '.join(VALID_STATUSES)}")
+
+    # Level enum
+    level = str(raw.get("level", "")).lower()
+    if level not in VALID_LEVELS:
+        errors.append(f"Invalid level '{level}'. Must be one of: {', '.join(VALID_LEVELS)}")
+
+    # Logsource must have at least category or product
+    logsource = raw.get("logsource", {})
+    if isinstance(logsource, dict):
+        if not logsource.get("category") and not logsource.get("product"):
+            warnings.append("Logsource should specify 'category' or 'product'")
+    else:
+        errors.append("'logsource' must be a mapping")
+
+    # Description recommended
+    if not raw.get("description"):
+        warnings.append("Missing 'description' — recommended for documentation")
+
+    # Author recommended
+    if not raw.get("author"):
+        warnings.append("Missing 'author' — recommended for attribution")
+
+    return errors, warnings
+
+
+def _validate_detection(detection: dict, errors: list[str]) -> list[str]:
+    """Validate the detection block structure."""
+    if not isinstance(detection, dict):
+        errors.append("'detection' must be a mapping")
+        return errors
+
+    if "condition" not in detection:
+        errors.append("Detection block missing 'condition' key")
+
+    # Must have at least one selection besides condition
+    selections = [k for k in detection if k != "condition"]
+    if not selections:
+        errors.append("Detection block must define at least one selection")
+
+    return errors
+
+
+def _validate_tags(tags: list, warnings: list[str]) -> list[str]:
+    """Validate ATT&CK tag format."""
+    if not isinstance(tags, list):
+        warnings.append("'tags' should be a list")
+        return warnings
+
+    for tag in tags:
+        tag_str = str(tag)
+        if tag_str.startswith("attack.") and not ATTACK_TAG_RE.match(tag_str):
+            warnings.append(f"Malformed ATT&CK tag: '{tag_str}'")
+
+    if not any(str(t).startswith("attack.t") for t in tags):
+        warnings.append("No ATT&CK technique tags found — coverage mapping will be incomplete")
+
+    return warnings

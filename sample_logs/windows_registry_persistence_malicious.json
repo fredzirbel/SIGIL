@@ -1,0 +1,14 @@
+{
+    "metadata": {
+        "description": "Registry Run key modification for persistence - malicious",
+        "should_match_rules": ["5b227f38-15db-4baf-b9c3-65814e948a57"],
+        "log_source": {"category": "registry_set", "product": "windows"}
+    },
+    "events": [
+        {
+            "Image": "C:\\Temp\\malware.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\Updater",
+            "Details": "C:\\Temp\\backdoor.exe"
+        }
+    ]
+}

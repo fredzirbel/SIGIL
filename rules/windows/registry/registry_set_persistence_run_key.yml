@@ -1,0 +1,28 @@
+title: Registry Run Key Persistence
+id: 5b227f38-15db-4baf-b9c3-65814e948a57
+status: stable
+level: high
+description: >
+    Detects modification of Windows Registry Run/RunOnce keys, a common
+    persistence mechanism used by malware and threat actors.
+author: Fred Zirbel
+date: 2025/01/15
+tags:
+    - attack.persistence
+    - attack.t1547.001
+logsource:
+    category: registry_set
+    product: windows
+detection:
+    selection:
+        TargetObject|contains:
+            - '\CurrentVersion\Run\'
+            - '\CurrentVersion\RunOnce\'
+    filter_legitimate:
+        Image|endswith:
+            - '\msiexec.exe'
+            - '\setup.exe'
+    condition: selection and not filter_legitimate
+falsepositives:
+    - Legitimate software installation
+    - Windows updates modifying startup entries

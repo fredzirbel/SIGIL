@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}SIGIL &mdash; ATT&amp;CK Coverage Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>MITRE ATT&amp;CK Coverage</h1>
+    <p>Detection coverage heatmap across {{ tactics | length }} Enterprise tactics</p>
+</div>
+
+<!-- ── Summary Stats ─────────────────────────────────────────────── -->
+
+<div class="stats-row">
+    <div class="stat-card">
+        <span class="stat-value cyan">{{ coverage_pct }}%</span>
+        <span class="stat-label">Coverage</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value green">{{ covered_count }}</span>
+        <span class="stat-label">Techniques Covered</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value red">{{ total_count - covered_count }}</span>
+        <span class="stat-label">Gaps</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value cyan">{{ total_count }}</span>
+        <span class="stat-label">Total Techniques</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value yellow">{{ rule_count }}</span>
+        <span class="stat-label">Sigma Rules</span>
+    </div>
+</div>
+
+<!-- ── Heatmap ───────────────────────────────────────────────────── -->
+
+<div class="panel">
+    <div class="panel-header">
+        <h2>ATT&amp;CK Heatmap</h2>
+        <div class="legend">
+            <div class="legend-item">
+                <span class="legend-swatch covered"></span> Covered
+            </div>
+            <div class="legend-item">
+                <span class="legend-swatch gap"></span> Gap
+            </div>
+            <div class="legend-item">
+                <span class="legend-swatch empty"></span> Empty
+            </div>
+        </div>
+    </div>
+    <div class="heatmap-wrapper">
+        <table class="heatmap-table">
+            <thead>
+                <tr>
+                    {% for tactic in tactics %}
+                    <th>{{ tactic | replace("_", " ") | title }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row_idx in range(max_rows) %}
+                <tr>
+                    {% for tactic in tactics %}
+                    {% if row_idx < tactic_techniques[tactic] | length %}
+                        {% set tech = tactic_techniques[tactic][row_idx] %}
+                        {% if tech.rule_count > 0 %}
+                        <td class="cell-covered" title="{{ tech.technique_id }}: {{ tech.technique_name }} ({{ tech.rule_count }} rule{{ 's' if tech.rule_count != 1 }})">
+                            <span class="cell-technique-id">{{ tech.technique_id }}</span>
+                            <span class="cell-technique-name">{{ tech.technique_name }}</span>
+                            <span class="cell-rule-count">{{ tech.rule_count }} rule{{ "s" if tech.rule_count != 1 }}</span>
+                        </td>
+                        {% else %}
+                        <td class="cell-gap" title="{{ tech.technique_id }}: {{ tech.technique_name }} (no rules)">
+                            <span class="cell-technique-id">{{ tech.technique_id }}</span>
+                            <span class="cell-technique-name">{{ tech.technique_name }}</span>
+                        </td>
+                        {% endif %}
+                    {% else %}
+                        <td class="cell-empty"></td>
+                    {% endif %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+
+                <!-- Tactic summary row -->
+                <tr class="tactic-summary">
+                    {% for tactic in tactics %}
+                    {% set covered = tactic_covered[tactic] %}
+                    {% set total = tactic_techniques[tactic] | length %}
+                    <td>
+                        <span class="summary-covered">{{ covered }}</span>
+                        /
+                        <span class="summary-total">{{ total }}</span>
+                    </td>
+                    {% endfor %}
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ── Rules Summary ────────────────────────────────────────────── -->
+
+<div class="panel">
+    <div class="panel-header">
+        <h2>Detection Rules</h2>
+        <span class="badge">{{ rules | length }} rules</span>
+    </div>
+    <div class="heatmap-wrapper">
+        <table class="rules-table">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Level</th>
+                    <th>Status</th>
+                    <th>Validation</th>
+                    <th>ATT&amp;CK Tags</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rule in rules %}
+                <tr>
+                    <td>{{ rule.title }}</td>
+                    <td>
+                        <span class="badge-level {{ rule.level }}">{{ rule.level | upper }}</span>
+                    </td>
+                    <td>{{ rule.status }}</td>
+                    <td>
+                        {% if rule.valid %}
+                        <span class="badge-pass">PASS</span>
+                        {% else %}
+                        <span class="badge-fail">FAIL</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% for tag in rule.attack_tags %}
+                        <span class="tag">{{ tag }}</span>
+                        {% endfor %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

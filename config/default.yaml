@@ -1,0 +1,37 @@
+# SIGIL — Default Configuration
+# Override with config/local.yaml (gitignored)
+
+# Paths
+rules_dir: "rules"
+sample_logs_dir: "sample_logs"
+
+# Conversion targets
+targets:
+  - splunk
+  - sentinel
+
+# Splunk conversion settings
+splunk:
+  pipeline: "sysmon"  # sysmon | windows_audit
+
+# Sentinel conversion settings
+sentinel:
+  pipeline: "sentinel_asim"  # sentinel_asim | microsoft_xdr
+
+# Testing
+testing:
+  strict_mode: false  # If true, any false negative fails the pipeline
+
+# Coverage
+coverage:
+  # Minimum ATT&CK coverage percentage to pass pipeline (0 = disabled)
+  minimum_percentage: 0
+
+# Dashboard
+dashboard:
+  host: "0.0.0.0"
+  port: 8000
+
+# Storage
+storage:
+  database: "sigil.db"
