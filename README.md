@@ -1,6 +1,6 @@
 <div align="center">
 
-# SIGIL — Sigma Intelligence Governance & Integration Layer
+# SIGIL
 
 **Detection-as-Code framework for writing, testing, and deploying Sigma detection rules.**
 
