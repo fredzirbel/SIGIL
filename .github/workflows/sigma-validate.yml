@@ -24,6 +24,9 @@ jobs:
       - name: Convert to Splunk SPL
         run: sigil convert rules/ -t splunk
 
+      - name: Convert to Microsoft Sentinel KQL
+        run: sigil convert rules/ -t sentinel
+
       - name: Test against sample logs
         run: sigil test rules/ -l sample_logs/
 

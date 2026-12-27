@@ -33,3 +33,6 @@ Thumbs.db
 htmlcov/
 .coverage
 coverage.xml
+
+# Saved queries (sigil convert -o queries/)
+queries/

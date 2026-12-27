@@ -15,9 +15,9 @@ logsource:
     product: windows
 detection:
     selection:
-        TargetObject|contains:
-            - '\CurrentVersion\Run\'
-            - '\CurrentVersion\RunOnce\'
+        # No backslash after "Run": Sentinel and Defender store the key without the
+        # value name. This also covers RunOnce.
+        TargetObject|contains: '\CurrentVersion\Run'
     filter_legitimate:
         Image|endswith:
             - '\msiexec.exe'

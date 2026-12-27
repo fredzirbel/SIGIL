@@ -118,7 +118,7 @@ class TestEngineBasic:
 class TestBulkTesting:
     """Tests for the bulk test runner."""
 
-    def evaluate_ruleset_produces_results(self) -> None:
+    def test_evaluate_ruleset_produces_results(self) -> None:
         """Running all rules against all logs should produce test results."""
         results = evaluate_ruleset(RULES_DIR, SAMPLE_LOGS_DIR)
 
