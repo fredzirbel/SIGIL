@@ -97,7 +97,7 @@ var streams = {
   }
   AWSCloudTrail: {
     TimeGenerated: 'datetime'
-    SharedEventId: 'string'
+    AwsRequestId_: 'string'
     EventName: 'string'
     EventSource: 'string'
     UserIdentityType: 'string'

@@ -29,7 +29,7 @@ from sigil.converter.sentinel import SentinelConverter
 from sigil.tester.log_loader import SampleLog, load_sample_logs
 
 # The column that holds the marker of a sample, for the tables without DvcHostname
-MARKER_COLUMN = {"AWSCloudTrail": "SharedEventId", "SecurityEvent": "Computer"}
+MARKER_COLUMN = {"AWSCloudTrail": "AwsRequestId_", "SecurityEvent": "Computer"}
 
 
 def az(*args: str) -> str:
@@ -66,7 +66,7 @@ def to_row(log: SampleLog, event: dict, marker: str, now: str) -> tuple[str, dic
     category = log.log_source.get("category", "")
     if "eventName" in event:
         return "AWSCloudTrail", {
-            "TimeGenerated": now, "SharedEventId": marker,
+            "TimeGenerated": now, "AwsRequestId_": marker,
             "EventName": event["eventName"], "EventSource": "signin.amazonaws.com",
             "UserIdentityType": event["userIdentity"]["type"],
             "UserIdentityArn": event["userIdentity"].get("arn", ""),
@@ -140,7 +140,7 @@ def found_by(workspace: Workspace, query: str, run: str) -> set[str]:
     """Return the markers of the samples that a rule's query finds."""
     return set(workspace.rows(
         query + "\n| extend Marker = tostring(coalesce("
-        "column_ifexists('SharedEventId', ''), column_ifexists('DvcHostname', ''),"
+        "column_ifexists('AwsRequestId_', ''), column_ifexists('DvcHostname', ''),"
         " column_ifexists('Dvc', '')))"
         f"\n| where Marker startswith '{run}'\n| distinct Marker"
     ))
