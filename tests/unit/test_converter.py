@@ -78,7 +78,7 @@ class TestSentinelConverter:
 
         assert result.target == "sentinel"
         assert result.errors == []
-        assert result.query.startswith("imProcessCreate\n| where ")
+        assert result.query.startswith("_Im_ProcessCreate\n| where ")
 
     @pytest.mark.parametrize("path", RULE_FILES, ids=lambda p: p.stem)
     def test_every_shipped_rule_converts(self, path: Path) -> None:
@@ -94,6 +94,21 @@ class TestSentinelConverter:
         result = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "title")
 
         assert 'NetworkDirection =~ "Outbound"' in result.query
+
+    def test_network_rules_find_programs_with_and_without_a_path(self) -> None:
+        """Defender reports "powershell.exe", other sources report the whole path."""
+        path = RULES_DIR / "windows/network/net_connection_win_suspicious_outbound.yml"
+        query = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "t").query
+
+        assert query.startswith("_Im_NetworkSession\n")
+        assert 'extend SrcProgram = strcat("\\\\", SrcAppName)' in query
+        assert "ProcessName" not in query
+
+    def test_only_functions_that_a_new_workspace_has(self) -> None:
+        """imProcessCreate and the like exist only after somebody deploys them."""
+        for path in RULES_DIR.rglob("*.yml"):
+            query = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "t").query
+            assert query.startswith(("_Im_", "AWSCloudTrail"))
 
     def test_cloudtrail_reads_values_inside_json_columns(self) -> None:
         """Sentinel keeps responseElements as JSON text, so it has to be parsed."""

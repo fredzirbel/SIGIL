@@ -91,12 +91,13 @@ var streams = {
     SrcIpAddr: 'string'
     DstIpAddr: 'string'
     DstPortNumber: 'int'
-    SrcProcessName: 'string'
+    SrcAppName: 'string'
+    SrcAppType: 'string'
     SrcUsername: 'string'
   }
   AWSCloudTrail: {
     TimeGenerated: 'datetime'
-    AwsEventId: 'string'
+    SharedEventId: 'string'
     EventName: 'string'
     EventSource: 'string'
     UserIdentityType: 'string'

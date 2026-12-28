@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -29,14 +28,8 @@ import yaml
 from sigil.converter.sentinel import SentinelConverter
 from sigil.tester.log_loader import SampleLog, load_sample_logs
 
-# A workspace may only know Microsoft's built-in names of the ASIM functions.
-BUILT_IN = {
-    "imProcessCreate": "_Im_ProcessCreate",
-    "imRegistry": "_Im_RegistryEvent",
-    "imNetworkSession": "_Im_NetworkSession",
-}
 # The column that holds the marker of a sample, for the tables without DvcHostname
-MARKER_COLUMN = {"AWSCloudTrail": "AwsEventId", "SecurityEvent": "Computer"}
+MARKER_COLUMN = {"AWSCloudTrail": "SharedEventId", "SecurityEvent": "Computer"}
 
 
 def az(*args: str) -> str:
@@ -73,7 +66,7 @@ def to_row(log: SampleLog, event: dict, marker: str, now: str) -> tuple[str, dic
     category = log.log_source.get("category", "")
     if "eventName" in event:
         return "AWSCloudTrail", {
-            "TimeGenerated": now, "AwsEventId": marker,
+            "TimeGenerated": now, "SharedEventId": marker,
             "EventName": event["eventName"], "EventSource": "signin.amazonaws.com",
             "UserIdentityType": event["userIdentity"]["type"],
             "UserIdentityArn": event["userIdentity"].get("arn", ""),
@@ -120,7 +113,8 @@ def to_row(log: SampleLog, event: dict, marker: str, now: str) -> tuple[str, dic
             **common, "EventType": "NetworkSession", "NetworkDirection": "Outbound",
             "SrcIpAddr": event["SourceIp"], "DstIpAddr": event["DestinationIp"],
             "DstPortNumber": int(event["DestinationPort"]),
-            "SrcProcessName": event["Image"], "SrcUsername": event.get("User", ""),
+            "SrcAppName": event["Image"], "SrcAppType": "Process",
+            "SrcUsername": event.get("User", ""),
         }
     raise ValueError(f"No Sentinel table for {log.file_path}")
 
@@ -135,28 +129,21 @@ class Workspace:
     def rows(self, query: str) -> list[str]:
         """Return the first column. Raise RuntimeError with Sentinel's message."""
         answer = post(self.url, self.bearer, {"query": query, "timespan": "PT2H"})
-        if "error" in answer:
+        # Microsoft's functions name many tables that a small workspace doesn't have.
+        # Sentinel then answers with rows and a "PartialError".
+        if "tables" not in answer:
             raise RuntimeError(answer["error"])
         return [str(row[0]) for row in answer["tables"][0]["rows"]]
 
 
-def found_by(workspace: Workspace, query: str, run: str) -> tuple[set[str], str]:
-    """Return the markers that a rule's query finds, and a note about its function."""
-    # Everything after the first line stays exactly as SIGIL wrote it.
-    ending = (
-        "\n| extend Marker = tostring(coalesce("
-        "column_ifexists('AwsEventId', ''), column_ifexists('DvcHostname', ''),"
+def found_by(workspace: Workspace, query: str, run: str) -> set[str]:
+    """Return the markers of the samples that a rule's query finds."""
+    return set(workspace.rows(
+        query + "\n| extend Marker = tostring(coalesce("
+        "column_ifexists('SharedEventId', ''), column_ifexists('DvcHostname', ''),"
         " column_ifexists('Dvc', '')))"
         f"\n| where Marker startswith '{run}'\n| distinct Marker"
-    )
-    name = query.split("\n", 1)[0].strip()
-    try:
-        return set(workspace.rows(query + ending)), ""
-    except RuntimeError as exc:
-        if name not in BUILT_IN or name not in str(exc):
-            raise
-    fixed = re.sub(rf"^{name}\b", BUILT_IN[name], query)
-    return set(workspace.rows(fixed + ending)), f"{name} is unknown, {BUILT_IN[name]} works"
+    ))
 
 
 def main() -> None:
@@ -217,9 +204,8 @@ def main() -> None:
         rule = yaml.safe_load(text)
         result = SentinelConverter().convert(text, rule["id"], rule["title"])
         expected = {m for m, log in samples.items() if rule["id"] in log.should_match_rules}
-        note = ""
         try:
-            found, note = found_by(workspace, result.query, run)
+            found = found_by(workspace, result.query, run)
         except RuntimeError as exc:
             verdict = f"ERROR {exc}"
         else:
@@ -229,7 +215,7 @@ def main() -> None:
             verdict = "found its attack, nothing else" if not (missed or extra) else (
                 f"MISSED {missed} " * bool(missed) + f"ALSO FOUND {extra}" * bool(extra))
         wrong += not verdict.startswith("found")
-        print(f"{rule['title']:<55} {verdict}{f' ({note})' if note else ''}")
+        print(f"{rule['title']:<55} {verdict}")
     print(f"\n{wrong} of the rules need work." if wrong else "\nAll rules work in this workspace.")
     sys.exit(1 if wrong else 0)
 

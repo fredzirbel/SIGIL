@@ -1,19 +1,22 @@
 """Microsoft Sentinel KQL converter using the pySigma Kusto backend.
 
 Most rules go through the Sentinel ASIM pipeline, which maps Sigma fields to
-Microsoft's normalized tables. Two cases need extra care here:
+Microsoft's normalized tables. Three things need extra care here, all of them
+found or checked in a real workspace (see sentinel-lab/):
 
-- The ASIM pipeline has no table for AWS CloudTrail, so those rules are mapped
-  to Sentinel's ``AWSCloudTrail`` table.
-- ``Initiated: true`` has to become ``NetworkDirection =~ "Outbound"``. The ASIM
-  pipeline renames the field but keeps the value ``true``, which never matches.
+- The pipeline calls ``imProcessCreate`` and similar functions. A new workspace
+  doesn't have them, only Microsoft's built-in ones such as ``_Im_ProcessCreate``.
+- The pipeline looks for the program behind a network connection in
+  ``SrcProcessName``. Only some sources fill that column. All of them fill
+  ``SrcAppName``: Defender with "powershell.exe", others with the whole path.
+- The pipeline has no table for AWS CloudTrail.
 """
 
 from __future__ import annotations
 
 from sigma.backends.kusto import KustoBackend
 from sigma.pipelines.sentinelasim import sentinel_asim_pipeline
-from sigma.processing.conditions import IncludeFieldCondition, LogsourceCondition
+from sigma.processing.conditions import IncludeFieldCondition
 from sigma.processing.pipeline import ProcessingItem, ProcessingPipeline
 from sigma.processing.transformations import FieldMappingTransformation, MapStringTransformation
 from sigma.rule import SigmaDetection
@@ -40,19 +43,26 @@ _AWS_JSON_COLUMNS = {
 }
 
 
-def _outbound_connections() -> ProcessingPipeline:
-    """Translate Sysmon's ``Initiated`` flag into the values ASIM uses."""
-    return ProcessingPipeline(
-        name="Sysmon connection direction",
-        priority=5,
-        items=[
-            ProcessingItem(
-                transformation=MapStringTransformation({"true": "Outbound", "false": "Inbound"}),
-                rule_conditions=[LogsourceCondition(category="network_connection")],
-                field_name_conditions=[IncludeFieldCondition(["Initiated"])],
-            )
-        ],
-    )
+_BUILT_IN = {
+    "imProcessCreate": "_Im_ProcessCreate",
+    "imRegistry": "_Im_RegistryEvent",
+}
+
+# https://learn.microsoft.com/en-us/azure/sentinel/normalization-schema-network
+_NETWORK_TABLE = "_Im_NetworkSession"
+_NETWORK_FIELDS = {
+    "DestinationHostname": "DstHostname",
+    "DestinationIp": "DstIpAddr",
+    "DestinationPort": "DstPortNumber",
+    "Image": "SrcProgram",
+    "Initiated": "NetworkDirection",
+    "Protocol": "NetworkProtocol",
+    "SourceIp": "SrcIpAddr",
+    "SourcePort": "SrcPortNumber",
+    "User": "SrcUsername",
+}
+# With a backslash in front, "powershell.exe" ends with "\\powershell.exe" too.
+_SRC_PROGRAM = '| extend SrcProgram = strcat("\\\\", SrcAppName)'
 
 
 def _field_names(rule: PySigmaRule) -> set[str]:
@@ -91,12 +101,48 @@ def _convert_cloudtrail(rule: PySigmaRule) -> list[str]:
         else:
             raise ValueError(f"No {_AWS_TABLE} column is known for the field '{name}'")
 
-    pipeline = ProcessingPipeline(
-        name="AWS CloudTrail to Sentinel",
-        items=[ProcessingItem(transformation=FieldMappingTransformation(mapping))],
+    return _build(rule, _AWS_TABLE, mapping, extracted)
+
+
+def _convert_network(rule: PySigmaRule) -> list[str]:
+    """Convert a network rule for Sentinel's normalized network sessions.
+
+    Raises:
+        ValueError: If the rule uses a field with no known column.
+    """
+    names = _field_names(rule)
+    if unknown := sorted(names - set(_NETWORK_FIELDS)):
+        raise ValueError(f"No {_NETWORK_TABLE} column is known for the field '{unknown[0]}'")
+    direction = ProcessingItem(
+        transformation=MapStringTransformation({"true": "Outbound", "false": "Inbound"}),
+        field_name_conditions=[IncludeFieldCondition(["Initiated"])],
     )
+    extra = [_SRC_PROGRAM] if "Image" in names else []
+    return _build(rule, _NETWORK_TABLE, dict(_NETWORK_FIELDS), extra, [direction])
+
+
+def _build(
+    rule: PySigmaRule,
+    table: str,
+    mapping: dict[str, str],
+    extra_lines: list[str],
+    first: list[ProcessingItem] | None = None,
+) -> list[str]:
+    """Rename the fields and write one query for each condition of the rule."""
+    renaming = ProcessingItem(transformation=FieldMappingTransformation(mapping))
+    pipeline = ProcessingPipeline(name=f"Sigma to {table}", items=[*(first or []), renaming])
     conditions = KustoBackend(processing_pipeline=pipeline).convert_rule(rule)
-    return ["\n".join([_AWS_TABLE, *extracted, f"| where {c}"]) for c in conditions]
+    return ["\n".join([table, *extra_lines, f"| where {c}"]) for c in conditions]
+
+
+def _convert_asim(rule: PySigmaRule) -> list[str]:
+    """Convert with the ASIM pipeline, and call the functions that every workspace has."""
+    queries = KustoBackend(processing_pipeline=sentinel_asim_pipeline()).convert_rule(rule)
+    built_in = []
+    for query in queries:
+        name, line_break, rest = query.partition("\n")
+        built_in.append(_BUILT_IN.get(name.strip(), name) + line_break + rest)
+    return built_in
 
 
 class SentinelConverter(BaseConverter):
@@ -125,9 +171,11 @@ class SentinelConverter(BaseConverter):
             if rule.logsource.product == "aws" and rule.logsource.service == "cloudtrail":
                 applied = "aws_cloudtrail"
                 queries = _convert_cloudtrail(rule)
+            elif rule.logsource.category == "network_connection":
+                applied = "asim_network"
+                queries = _convert_network(rule)
             else:
-                pipeline = _outbound_connections() + sentinel_asim_pipeline()
-                queries = KustoBackend(processing_pipeline=pipeline).convert_rule(rule)
+                queries = _convert_asim(rule)
 
             if queries:
                 query = queries[0]

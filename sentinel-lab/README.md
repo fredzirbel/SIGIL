@@ -8,6 +8,7 @@
 
 ```bash
 az login
+az provider register --namespace Microsoft.OperationsManagement --wait
 az group create --name sigil-lab --location eastus
 az deployment group create --resource-group sigil-lab --template-file sentinel-lab/main.bicep \
   --parameters userId=$(az ad signed-in-user show --query id --output tsv)
@@ -17,6 +18,8 @@ python sentinel-lab/check.py --resource-group sigil-lab
 # At the end: deletes the workspace and everything in it
 az group delete --name sigil-lab
 ```
+
+**If the deployment stops with `InvalidOutputTable`,** Sentinel is still creating its tables. Wait two minutes and run the same `az deployment` command again. After it, wait five minutes before `check.py`: the right to send logs needs that long.
 
 **What it proves:**
 
