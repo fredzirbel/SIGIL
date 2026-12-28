@@ -219,6 +219,8 @@ The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push to `
 
 A second workflow (`.github/workflows/sigma-validate.yml`) runs on every pull request that changes a rule. It validates the rules, converts them for Splunk and Sentinel, and tests them against the sample logs.
 
+To test the Sentinel queries in a real workspace, see [`sentinel-lab/`](sentinel-lab/README.md).
+
 ## License
 
 MIT
