@@ -5,7 +5,7 @@ Microsoft's normalized tables. Three things need extra care here, all of them
 found or checked in a real workspace (see sentinel-lab/):
 
 - The pipeline calls ``imProcessCreate`` and similar functions. A new workspace
-  doesn't have them, only Microsoft's built-in ones such as ``_Im_ProcessCreate``.
+  doesn't have them, only Microsoft's built-in ones such as ``_Im_ProcessEvent``.
 - The pipeline looks for the program behind a network connection in
   ``SrcProcessName``. Only some sources fill that column. All of them fill
   ``SrcAppName``: Defender with "powershell.exe", others with the whole path.
@@ -44,7 +44,9 @@ _AWS_JSON_COLUMNS = {
 
 
 _BUILT_IN = {
-    "imProcessCreate": "_Im_ProcessCreate",
+    # Not _Im_ProcessCreate: in a new workspace it skips ASimProcessEventLogs,
+    # Sentinel's own table for normalized process events.
+    "imProcessCreate": '_Im_ProcessEvent\n| where EventType == "ProcessCreated"',
     "imRegistry": "_Im_RegistryEvent",
 }
 

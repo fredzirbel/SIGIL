@@ -78,7 +78,9 @@ class TestSentinelConverter:
 
         assert result.target == "sentinel"
         assert result.errors == []
-        assert result.query.startswith("_Im_ProcessCreate\n| where ")
+        assert result.query.startswith(
+            '_Im_ProcessEvent\n| where EventType == "ProcessCreated"\n| where '
+        )
 
     @pytest.mark.parametrize("path", RULE_FILES, ids=lambda p: p.stem)
     def test_every_shipped_rule_converts(self, path: Path) -> None:
