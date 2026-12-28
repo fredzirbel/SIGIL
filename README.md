@@ -16,14 +16,14 @@ SIGIL is a complete Detection-as-Code pipeline for Sigma rules. It validates rul
 
 ## Features
 
-- **Schema Validation** — validates required fields, UUID format, ATT&CK tag syntax, detection structure, and severity/status enums against the Sigma specification
-- **SIEM Conversion** — converts Sigma rules to Splunk SPL and Microsoft Sentinel KQL via pySigma backends with pipeline transforms
-- **Rule Testing** — evaluates rules against sample log files producing true positive, false positive, true negative, and false negative verdicts
-- **ATT&CK Coverage Mapping** — extracts technique tags from rules and cross-references a 100+ technique Enterprise matrix to identify detection gaps
-- **Web Dashboard** — FastAPI-powered dark-themed heatmap showing per-tactic coverage with color-coded cells and rule validation status
-- **Full Pipeline** — single CLI command chains validate, convert, test, and coverage stages with pass/fail exit codes for CI/CD
+- **Schema Validation**: validates required fields, UUID format, ATT&CK tag syntax, detection structure, and severity/status enums against the Sigma specification
+- **SIEM Conversion**: converts Sigma rules to Splunk SPL and Microsoft Sentinel KQL via pySigma backends with pipeline transforms
+- **Rule Testing**: evaluates rules against sample log files producing true positive, false positive, true negative, and false negative verdicts
+- **ATT&CK Coverage Mapping**: extracts technique tags from rules and cross-references a 100+ technique Enterprise matrix to identify detection gaps
+- **Web Dashboard**: FastAPI-powered dark-themed heatmap showing per-tactic coverage with color-coded cells and rule validation status
+- **Full Pipeline**: single CLI command chains validate, convert, test, and coverage stages with pass/fail exit codes for CI/CD
 - **8 Sample Rules** spanning Windows process creation, registry, network, Linux process creation, and AWS CloudTrail
-- **CI/CD Ready** — GitHub Actions workflow runs linting and tests on every push
+- **CI/CD Ready**: GitHub Actions workflow runs linting and tests on every push
 
 ## Quick Start
 
@@ -49,6 +49,9 @@ sigil convert rules/ -t splunk
 # Convert to Microsoft Sentinel KQL
 sigil convert rules/ -t sentinel
 
+# Save each full query to its own file
+sigil convert rules/ -t sentinel -o queries/
+
 # Test rules against sample logs
 sigil test rules/ -l sample_logs/
 
@@ -66,7 +69,7 @@ sigil dashboard
 
 ```bash
 docker build -t sigil .
-docker run -p 8000:8000 sigil
+docker run -p 127.0.0.1:8000:8000 sigil
 ```
 
 Open **http://localhost:8000** to view the ATT&CK coverage heatmap.
@@ -82,7 +85,7 @@ docker compose up --build
 | Command | Description |
 |---------|-------------|
 | `sigil validate <rules_dir>` | Validate Sigma rules against the specification |
-| `sigil convert <rules_dir> -t <splunk\|sentinel>` | Convert rules to a target SIEM query language |
+| `sigil convert <rules_dir> -t <splunk\|sentinel> [-o DIR]` | Convert rules to a target SIEM query language, and optionally save each query to a file |
 | `sigil test <rules_dir> -l <logs_dir>` | Test rules against sample log files (TP/FP/TN/FN) |
 | `sigil coverage <rules_dir>` | Display MITRE ATT&CK coverage summary |
 | `sigil pipeline <rules_dir> -t <target> -l <logs_dir>` | Run the full pipeline end-to-end |
@@ -118,8 +121,8 @@ SIGIL ships with 8 detection rules covering Windows, Linux, and AWS cloud enviro
 
 The web dashboard renders a full-width heatmap across all 14 Enterprise tactics:
 
-- **Green cells** — technique is covered by one or more Sigma rules
-- **Red cells** — detection gap, no rules map to this technique
+- **Green cells**: technique is covered by one or more Sigma rules
+- **Red cells**: detection gap, no rules map to this technique
 - **Per-tactic summary** row shows covered/total counts
 - **Coverage percentage** displayed in the header stats
 
@@ -173,7 +176,7 @@ JSON coverage data is available at `GET /api/coverage` and rule metadata at `GET
 
 - **Backend:** Python 3.11, FastAPI, Uvicorn
 - **Rule Parsing:** PyYAML, pySigma, pydantic
-- **SIEM Backends:** pysigma-backend-splunk, pysigma-pipeline-sysmon
+- **SIEM Backends:** pysigma-backend-splunk, pysigma-backend-kusto, pysigma-pipeline-sysmon
 - **Frontend:** Jinja2 templates, vanilla CSS (dark theme)
 - **CLI Output:** Rich tables and panels
 - **CI/CD:** GitHub Actions (lint + test)
@@ -214,7 +217,9 @@ The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push to `
 4. **Lint** with ruff across `src/` and `tests/`
 5. **Test** with pytest
 
-A second workflow (`.github/workflows/sigma-validate.yml`) validates Sigma rule syntax independently.
+A second workflow (`.github/workflows/sigma-validate.yml`) runs on every pull request that changes a rule. It validates the rules, converts them for Splunk and Sentinel, and tests them against the sample logs.
+
+To test the Sentinel queries in a real workspace, see [`sentinel-lab/`](sentinel-lab/README.md).
 
 ## License
 

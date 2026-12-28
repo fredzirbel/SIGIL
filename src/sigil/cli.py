@@ -21,12 +21,16 @@ Usage examples::
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
+
+from sigil.models import ConversionResult
 
 # ---------------------------------------------------------------------------
 # Lazy helpers — keep top-level import lightweight so ``--help`` is instant.
@@ -118,6 +122,26 @@ def cmd_validate(args: argparse.Namespace) -> int:
 # Subcommand: convert
 # =========================================================================
 
+_QUERY_SUFFIX = {"splunk": ".spl", "sentinel": ".kql"}
+
+
+def _save_queries(results: list[ConversionResult], out_dir: Path, target: str) -> int:
+    """Write each converted query to its own file, named after the rule title.
+
+    Returns:
+        Number of files written.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    saved = 0
+    for result in results:
+        if result.errors:
+            continue
+        name = re.sub(r"[^a-z0-9]+", "_", result.rule_title.lower()).strip("_")
+        path = out_dir / f"{name}{_QUERY_SUFFIX[target]}"
+        path.write_text(result.query + "\n", encoding="utf-8")
+        saved += 1
+    return saved
+
 
 def cmd_convert(args: argparse.Namespace) -> int:
     """Convert all Sigma rules in a directory to a target SIEM query language.
@@ -169,7 +193,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
     table = Table(title=f"Conversion Results ({converter.name})", show_lines=True)
     table.add_column("Rule", style="cyan", max_width=50)
     table.add_column("Status", justify="center")
-    table.add_column("Query / Error", max_width=80)
+    table.add_column("Query / Error", overflow="fold")
 
     errors = 0
     for r in results:
@@ -184,10 +208,14 @@ def cmd_convert(args: argparse.Namespace) -> int:
             table.add_row(
                 r.rule_title,
                 "[green]OK[/green]",
-                r.query[:200] + ("..." if len(r.query) > 200 else ""),
+                Text(r.query),
             )
 
     console.print(table)
+
+    if args.output:
+        saved = _save_queries(results, Path(args.output), target)
+        console.print(f"Saved {saved} queries to {args.output}")
 
     succeeded = len(results) - errors
     summary = (
@@ -475,6 +503,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["splunk", "sentinel"],
         help="Target SIEM platform",
     )
+    p_convert.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Also save each full query to a file in this directory",
+    )
     p_convert.set_defaults(func=cmd_convert)
 
     # -- test ------------------------------------------------------------
@@ -529,7 +563,7 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Directory containing sample log JSON files",
     )
-    p_pipeline.set_defaults(func=cmd_pipeline)
+    p_pipeline.set_defaults(func=cmd_pipeline, output=None)
 
     # -- dashboard -------------------------------------------------------
     p_dashboard = subparsers.add_parser(

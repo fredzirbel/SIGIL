@@ -1,0 +1,22 @@
+{
+    "metadata": {
+        "description": "PowerShell connects to an address on the internet - malicious",
+        "should_match_rules": [
+            "c8e3ba41-7c5d-4e7e-99a1-d3f8e5b9a012"
+        ],
+        "log_source": {
+            "category": "network_connection",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "Initiated": "true",
+            "SourceIp": "10.0.0.15",
+            "DestinationIp": "203.0.113.50",
+            "DestinationPort": "443",
+            "User": "CORP\\jsmith"
+        }
+    ]
+}

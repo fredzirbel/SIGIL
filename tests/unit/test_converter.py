@@ -2,10 +2,14 @@
 
 from pathlib import Path
 
+import pytest
+
 from sigil.converter.sentinel import SentinelConverter
 from sigil.converter.splunk import SplunkConverter
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "sample_rules"
+RULES_DIR = Path(__file__).resolve().parent.parent.parent / "rules"
+RULE_FILES = sorted(RULES_DIR.rglob("*.yml"))
 
 
 def _read_rule(name: str) -> tuple[str, str, str]:
@@ -67,19 +71,68 @@ class TestSplunkConverter:
 class TestSentinelConverter:
     """Tests for the Sentinel KQL converter."""
 
-    def test_converts_or_reports_missing_backend(self) -> None:
-        """Should produce a query or a clear error if backend is missing."""
+    def test_converts_valid_rule(self) -> None:
+        """A valid rule should produce KQL. The backend is a normal dependency."""
         raw, rule_id, title = _read_rule("valid_rule.yml")
-        converter = SentinelConverter()
-        result = converter.convert(raw, rule_id, title)
+        result = SentinelConverter().convert(raw, rule_id, title)
 
         assert result.target == "sentinel"
-        # Either the backend is installed and produces a query,
-        # or it's not installed and produces a helpful error
-        if result.errors:
-            assert any("backend" in e.lower() or "install" in e.lower() for e in result.errors)
-        else:
-            assert result.query != ""
+        assert result.errors == []
+        assert result.query.startswith(
+            '_Im_ProcessEvent\n| where EventType == "ProcessCreated"\n| where '
+        )
+
+    @pytest.mark.parametrize("path", RULE_FILES, ids=lambda p: p.stem)
+    def test_every_shipped_rule_converts(self, path: Path) -> None:
+        """No shipped rule may fail or keep a wildcard that KQL reads as plain text."""
+        result = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", path.stem)
+
+        assert result.errors == []
+        assert "*" not in result.query
+
+    def test_outbound_connections_use_the_asim_value(self) -> None:
+        """Sysmon says Initiated: true, ASIM says NetworkDirection: Outbound."""
+        path = RULES_DIR / "windows/network/net_connection_win_suspicious_outbound.yml"
+        result = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "title")
+
+        assert 'NetworkDirection =~ "Outbound"' in result.query
+
+    def test_network_rules_find_programs_with_and_without_a_path(self) -> None:
+        """Defender reports "powershell.exe", other sources report the whole path."""
+        path = RULES_DIR / "windows/network/net_connection_win_suspicious_outbound.yml"
+        query = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "t").query
+
+        assert query.startswith("_Im_NetworkSession\n")
+        assert 'extend SrcProgram = strcat("\\\\", SrcAppName)' in query
+        assert "ProcessName" not in query
+
+    def test_only_functions_that_a_new_workspace_has(self) -> None:
+        """imProcessCreate and the like exist only after somebody deploys them."""
+        for path in RULES_DIR.rglob("*.yml"):
+            query = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "t").query
+            assert query.startswith(("_Im_", "AWSCloudTrail"))
+
+    def test_cloudtrail_reads_values_inside_json_columns(self) -> None:
+        """Sentinel keeps responseElements as JSON text, so it has to be parsed."""
+        path = RULES_DIR / "cloud/aws/aws_iam_root_console_login.yml"
+        result = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "title")
+
+        assert result.query.splitlines() == [
+            "AWSCloudTrail",
+            "| extend ResponseElements_ConsoleLogin ="
+            " tostring(parse_json(ResponseElements).ConsoleLogin)",
+            '| where EventName =~ "ConsoleLogin" and UserIdentityType =~ "Root"'
+            ' and ResponseElements_ConsoleLogin =~ "Success"',
+        ]
+
+    def test_unknown_cloudtrail_field_is_an_error(self) -> None:
+        """A field without a known column must not end up in a query that never matches."""
+        path = RULES_DIR / "cloud/aws/aws_iam_root_console_login.yml"
+        raw = path.read_text(encoding="utf-8").replace("eventName:", "eventNmae:")
+        result = SentinelConverter().convert(raw, "id", "title")
+
+        assert result.query == ""
+        assert "eventNmae" in result.errors[0]
 
     def test_result_metadata(self) -> None:
         """ConversionResult should carry rule ID and title through."""

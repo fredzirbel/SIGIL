@@ -316,6 +316,13 @@ a:hover {
     background-color: #1a2744;
 }
 
+/* What a rule detects, on the Rules page */
+.rule-description {
+    color: #a0a8c0;
+    font-size: 0.8rem;
+    max-width: 60ch;
+}
+
 /* Status badges */
 .badge-pass {
     background-color: #1b5e20;

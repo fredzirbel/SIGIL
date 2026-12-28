@@ -2,7 +2,7 @@ services:
   dashboard:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./rules:/app/rules:ro
       - ./config:/app/config:ro

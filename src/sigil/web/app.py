@@ -61,158 +61,73 @@ def _rules_dir() -> Path:
     return path.resolve()
 
 
+def _page_context(active_page: str) -> dict:
+    """Collect the coverage and rule data that both pages show.
+
+    Args:
+        active_page: The page to highlight in the navigation.
+
+    Returns:
+        Template variables for ``dashboard.html`` and ``rules.html``.
+    """
+    rules_dir = _rules_dir()
+    report = build_coverage(rules_dir)
+
+    tactic_techniques = {
+        tactic: sorted(report.tactics.get(tactic, []), key=lambda c: c.technique_id)
+        for tactic in TACTICS
+    }
+    tactic_covered = {
+        tactic: sum(1 for c in techniques if c.rule_count > 0)
+        for tactic, techniques in tactic_techniques.items()
+    }
+    max_rows = max((len(techs) for techs in tactic_techniques.values()), default=0)
+
+    validation_map = {r.rule_path: r for r in validate_directory(rules_dir)}
+    rules_data: list[dict] = []
+    for yml_path in sorted(rules_dir.rglob("*.yml")):
+        try:
+            rule = parse_rule_file(yml_path)
+        except Exception:
+            logger.warning("Skipping unparseable rule: %s", yml_path)
+            continue
+
+        result = validation_map.get(str(yml_path))
+        rules_data.append({
+            "title": rule.title,
+            "description": rule.description,
+            "level": rule.level.value,
+            "status": rule.status.value,
+            "valid": result.valid if result else False,
+            "attack_tags": extract_attack_tags(rule),
+        })
+
+    return {
+        "active_page": active_page,
+        "version": sigil.__version__,
+        "tactics": TACTICS,
+        "tactic_techniques": tactic_techniques,
+        "tactic_covered": tactic_covered,
+        "max_rows": max_rows,
+        "coverage_pct": report.coverage_percentage,
+        "covered_count": report.total_techniques_covered,
+        "total_count": report.total_techniques_in_matrix,
+        "rules": rules_data,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
 
 
 @app.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request) -> HTMLResponse:
-    """Render the ATT&CK coverage heatmap dashboard.
-
-    Args:
-        request: The incoming HTTP request.
-
-    Returns:
-        Rendered HTML dashboard page.
-    """
-    rules_dir = _rules_dir()
-
-    # Build coverage report
-    report = build_coverage(rules_dir)
-
-    # Build per-tactic technique lists (sorted by technique ID)
-    tactic_techniques: dict[str, list[dict]] = {}
-    tactic_covered: dict[str, int] = {}
-
-    for tactic in TACTICS:
-        coverages = report.tactics.get(tactic, [])
-        sorted_coverages = sorted(coverages, key=lambda c: c.technique_id)
-        tactic_techniques[tactic] = [
-            {
-                "technique_id": c.technique_id,
-                "technique_name": c.technique_name,
-                "rule_count": c.rule_count,
-            }
-            for c in sorted_coverages
-        ]
-        tactic_covered[tactic] = sum(1 for c in sorted_coverages if c.rule_count > 0)
-
-    # Maximum number of rows for the heatmap grid
-    max_rows = max(
-        (len(techs) for techs in tactic_techniques.values()),
-        default=0,
-    )
-
-    # Build rules list with validation data
-    validation_results = validate_directory(rules_dir)
-    validation_map = {r.rule_path: r for r in validation_results}
-
-    rules_data: list[dict] = []
-    for yml_path in sorted(rules_dir.rglob("*.yml")):
-        try:
-            rule = parse_rule_file(yml_path)
-        except Exception:
-            continue
-
-        vr = validation_map.get(str(yml_path))
-        attack_tags = extract_attack_tags(rule)
-
-        rules_data.append({
-            "title": rule.title,
-            "level": rule.level.value,
-            "status": rule.status.value,
-            "valid": vr.valid if vr else False,
-            "attack_tags": attack_tags,
-        })
-
-    return templates.TemplateResponse(
-        "dashboard.html",
-        {
-            "request": request,
-            "active_page": "dashboard",
-            "version": sigil.__version__,
-            "tactics": TACTICS,
-            "tactic_techniques": tactic_techniques,
-            "tactic_covered": tactic_covered,
-            "max_rows": max_rows,
-            "coverage_pct": report.coverage_percentage,
-            "covered_count": report.total_techniques_covered,
-            "total_count": report.total_techniques_in_matrix,
-            "rule_count": len(rules_data),
-            "rules": rules_data,
-        },
-    )
+def dashboard(request: Request) -> HTMLResponse:
+    """Render the ATT&CK coverage heatmap."""
+    return templates.TemplateResponse(request, "dashboard.html", _page_context("dashboard"))
 
 
 @app.get("/rules", response_class=HTMLResponse)
-async def rules_page(request: Request) -> HTMLResponse:
-    """Render a dedicated rules listing page.
-
-    Args:
-        request: The incoming HTTP request.
-
-    Returns:
-        Rendered HTML rules page (reuses dashboard template's rules section).
-    """
-    rules_dir = _rules_dir()
-    report = build_coverage(rules_dir)
-
-    validation_results = validate_directory(rules_dir)
-    validation_map = {r.rule_path: r for r in validation_results}
-
-    rules_data: list[dict] = []
-    for yml_path in sorted(rules_dir.rglob("*.yml")):
-        try:
-            rule = parse_rule_file(yml_path)
-        except Exception:
-            continue
-
-        vr = validation_map.get(str(yml_path))
-        attack_tags = extract_attack_tags(rule)
-
-        rules_data.append({
-            "title": rule.title,
-            "level": rule.level.value,
-            "status": rule.status.value,
-            "valid": vr.valid if vr else False,
-            "attack_tags": attack_tags,
-        })
-
-    tactic_techniques: dict[str, list[dict]] = {}
-    tactic_covered: dict[str, int] = {}
-    for tactic in TACTICS:
-        coverages = report.tactics.get(tactic, [])
-        sorted_coverages = sorted(coverages, key=lambda c: c.technique_id)
-        tactic_techniques[tactic] = [
-            {
-                "technique_id": c.technique_id,
-                "technique_name": c.technique_name,
-                "rule_count": c.rule_count,
-            }
-            for c in sorted_coverages
-        ]
-        tactic_covered[tactic] = sum(1 for c in sorted_coverages if c.rule_count > 0)
-
-    max_rows = max(
-        (len(techs) for techs in tactic_techniques.values()),
-        default=0,
-    )
-
-    return templates.TemplateResponse(
-        "dashboard.html",
-        {
-            "request": request,
-            "active_page": "rules",
-            "version": sigil.__version__,
-            "tactics": TACTICS,
-            "tactic_techniques": tactic_techniques,
-            "tactic_covered": tactic_covered,
-            "max_rows": max_rows,
-            "coverage_pct": report.coverage_percentage,
-            "covered_count": report.total_techniques_covered,
-            "total_count": report.total_techniques_in_matrix,
-            "rule_count": len(rules_data),
-            "rules": rules_data,
-        },
-    )
+def rules_page(request: Request) -> HTMLResponse:
+    """Render the list of detection rules."""
+    return templates.TemplateResponse(request, "rules.html", _page_context("rules"))

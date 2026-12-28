@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "PowerShell connects to a server in the company network - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "network_connection",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "Initiated": "true",
+            "SourceIp": "10.0.0.15",
+            "DestinationIp": "10.0.0.20",
+            "DestinationPort": "5985",
+            "User": "CORP\\admin"
+        }
+    ]
+}

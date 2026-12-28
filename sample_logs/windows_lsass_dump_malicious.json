@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "LSASS memory dump with rundll32 and comsvcs.dll - malicious",
+        "should_match_rules": [
+            "9fe5a108-2d78-441e-83b3-5d3c8a7e15d4"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\rundll32.exe",
+            "CommandLine": "rundll32.exe C:\\Windows\\System32\\comsvcs.dll, MiniDump 624 C:\\Temp\\out.dmp full",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}
