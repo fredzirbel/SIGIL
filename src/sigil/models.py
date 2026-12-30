@@ -96,6 +96,7 @@ class TestResult(BaseModel):
     """Output of testing a single rule against a single log sample."""
 
     rule_id: str
+    rule_title: str
     log_file: str
     expected_match: bool
     actual_match: bool

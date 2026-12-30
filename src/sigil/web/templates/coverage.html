@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}SIGIL - Coverage{% endblock %}
+
+{% block content %}
+<h1>ATT&amp;CK coverage</h1>
+<p class="lead">{{ report.total_techniques_covered }} of the {{ report.total_techniques_in_matrix }} techniques that SIGIL lists have a rule.</p>
+<p class="why">ATT&amp;CK is MITRE's catalog of what attackers do. A tactic is their goal, a technique is how they reach it. SIGIL lists only a part of the catalog, and one rule never finds every form of a technique. A technique without a rule is no error, only an idea for the next one.</p>
+
+<div class="tactics">
+    {% for tactic, techniques in report.tactics.items() %}
+    {% set covered = techniques | selectattr("rule_count") | list %}
+    {% set open = techniques | rejectattr("rule_count") | list %}
+    <section class="card">
+        <div class="head"><h2>{{ tactic | replace("_", " ") | capitalize }}</h2><span class="note">{{ covered | length }} of {{ techniques | length }}</span></div>
+        <div class="bar"><i style="width: {{ (100 * (covered | length) / (techniques | length)) | round if techniques else 0 }}%"></i></div>
+        {% for technique in covered %}
+        <h3>{{ technique.technique_id }} {{ technique.technique_name }}</h3>
+        {% for id in technique.rule_ids %}<p><a href="/rules/{{ id }}">{{ titles[id] }}</a></p>{% endfor %}
+        {% endfor %}
+        {% if open %}
+        <details>
+            <summary>{{ open | length }} without a rule</summary>
+            <ul class="gaps">{% for technique in open %}<li><span class="mono">{{ technique.technique_id }}</span> {{ technique.technique_name }}</li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+    </section>
+    {% endfor %}
+</div>
+{% endblock %}

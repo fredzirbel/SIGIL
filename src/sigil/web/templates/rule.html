@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}SIGIL - {{ rule.title }}{% endblock %}
+
+{% macro example(item) %}
+{% for event in item.events %}
+{% if item.events | length > 1 %}<h3>Event {{ loop.index }}</h3>{% endif %}
+<dl class="facts">
+    {% for name, value, checked in event.fields %}
+    <dt{% if checked %} class="checked"{% endif %}>{{ name }}</dt><dd class="mono">{{ value }}</dd>
+    {% endfor %}
+</dl>
+{% endfor %}
+<details class="answer">
+    <summary>Show the answer</summary>
+    <p><b>{{ "Yes, the rule finds it." if item.found else "No, the rule ignores it." }}</b> {{ item.description }}.</p>
+    <p class="{{ 'fine' if item.correct else 'bad' }}">{{ item.meaning }}</p>
+    {% for event in item.events %}
+    {% if item.events | length > 1 %}<h3>Event {{ loop.index }}</h3>{% endif %}
+    <ul class="parts">
+        {% for name, hit in event.parts %}
+        <li><code>{{ name }}</code> <span>{{ "matches" if hit else "does not match" }}</span></li>
+        {% endfor %}
+    </ul>
+    {% endfor %}
+    <p>The condition decides: <code>{{ rule.detection.condition }}</code></p>
+</details>
+{% endmacro %}
+
+{% block content %}
+<h1>{{ rule.title }}</h1>
+<p class="lead">{{ rule.description }}</p>
+
+<section class="card">
+    <h2>What the rule looks for</h2>
+    <dl class="facts">
+        <dt>Reads</dt><dd>{{ source }}</dd>
+        <dt>Severity</dt><dd>{{ rule.level.value | capitalize }}</dd>
+        {% if techniques %}
+        <dt>ATT&amp;CK</dt><dd>{% for id, name, path in techniques %}<a href="https://attack.mitre.org/techniques/{{ path }}/">{{ id }}{{ " " ~ name if name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+            <span class="note">MITRE's catalog of what attackers do</span></dd>
+        {% endif %}
+    </dl>
+    <details open>
+        <summary>The rule itself <em>in Sigma, a format that works for many security tools</em></summary>
+        <pre tabindex="0">{{ detection }}</pre>
+    </details>
+</section>
+
+<section class="card">
+    <h2>Would the rule find this event?</h2>
+    {% if problem %}<p class="error">{{ problem }}</p>
+    {% elif examples %}
+    <p class="note">The rule reads the fields with a blue dot. Decide first, then check. The events are made up.</p>
+    {{ example(examples[0]) }}
+    {% else %}<p>There is no sample event for this rule yet, so it has not been tested.</p>{% endif %}
+</section>
+
+{% if examples | length > 1 %}
+<section class="card">
+    <h2>And this one?</h2>
+    {{ example(examples[1]) }}
+</section>
+{% endif %}
+
+{% if examples | length > 2 %}
+<section class="card">
+    <h2>More sample events</h2>
+    <p class="note">Other kinds of attack belong to other rules, so this rule should ignore them.</p>
+    {% for item in examples[2:] %}
+    <details>
+        <summary>{{ item.description }} <em class="{{ '' if item.correct else 'bad' }}">{{ "found" if item.found else "ignored" }}{{ ", as it should be" if item.correct else " by mistake" }}</em></summary>
+        <pre tabindex="0">{% for event in item.events %}{% for name, value, checked in event.fields %}{{ name }}: {{ value }}
+{% endfor %}{% if not loop.last %}
+{% endif %}{% endfor %}</pre>
+    </details>
+    {% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+    <h2>The same rule as a query</h2>
+    <p class="note">SIGIL translates the rule for each tool. Field names change because every tool names them its own way. The tests above run on this computer. They don't show what a query finds in a real workspace.</p>
+    {% for name, language, result in queries %}
+    <details>
+        <summary>{{ name }} <em>{{ language }}</em></summary>
+        {% for error in result.errors %}<p class="error">{{ error }}</p>{% else %}<pre class="wrap" tabindex="0">{{ result.query }}</pre>{% endfor %}
+    </details>
+    {% endfor %}
+</section>
+
+{% if rule.falsepositives %}
+<section class="card">
+    <h2>When an alert can be harmless</h2>
+    <ul class="bullets">{% for reason in rule.falsepositives %}<li>{{ reason }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

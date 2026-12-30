@@ -26,6 +26,11 @@ def get_rules_dir() -> Path:
     return (ROOT / load_config().get("rules_dir", "rules")).resolve()
 
 
+def get_logs_dir() -> Path:
+    """Return the folder with the sample logs that the dashboard tests the rules on."""
+    return (ROOT / load_config().get("sample_logs_dir", "sample_logs")).resolve()
+
+
 def _deep_merge(base: dict, override: dict) -> dict:
     """Recursively merge override dict into base dict.
 
