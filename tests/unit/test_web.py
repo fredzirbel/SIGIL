@@ -114,3 +114,12 @@ def test_each_request_reads_a_rule_once(monkeypatch, url: str) -> None:
 
     rules = [name for name in read if "rules" in Path(name).parts]
     assert len(rules) == len(set(rules)) == 8
+
+
+def test_browser_checks_for_a_newer_stylesheet() -> None:
+    first = client.get("/static/style.css")
+    again = client.get("/static/style.css", headers={"If-None-Match": first.headers["etag"]})
+
+    assert first.headers["cache-control"] == "no-cache"
+    assert again.status_code == 304
+    assert again.headers["cache-control"] == "no-cache"
