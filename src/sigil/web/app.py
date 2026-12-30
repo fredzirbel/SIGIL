@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Scope
 
 import sigil
 from sigil.attack.mapper import build_coverage
@@ -26,6 +27,19 @@ from sigil.web.lesson import build_lesson
 from sigil.web.router import load_rules, rule_data
 from sigil.web.router import router as api_router
 
+
+class FreshStaticFiles(StaticFiles):
+    """Static files that the browser checks for changes before it reuses its copy.
+
+    Without this header a browser may pair new pages with the stylesheet of an older SIGIL.
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 app = FastAPI(
     title="SIGIL Dashboard",
     description="Detection-as-Code dashboard for Sigma rules",
@@ -33,7 +47,7 @@ app = FastAPI(
 )
 
 _WEB_DIR = Path(__file__).resolve().parent
-app.mount("/static", StaticFiles(directory=str(_WEB_DIR / "static")), name="static")
+app.mount("/static", FreshStaticFiles(directory=str(_WEB_DIR / "static")), name="static")
 templates = Jinja2Templates(directory=str(_WEB_DIR / "templates"))
 app.include_router(api_router)
 
