@@ -37,6 +37,8 @@ source .venv/bin/activate  # or .venv\Scripts\activate on Windows
 pip install -e ".[dev]"
 ```
 
+SIGIL runs from this folder: the dashboard reads the rules and settings here.
+
 ### Run the Pipeline
 
 ```bash
@@ -231,7 +233,7 @@ ruff check src/ tests/
 The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push to `main` and `dev`:
 
 1. **Checkout** the repository
-2. **Setup** Python 3.11
+2. **Setup** Python 3.11 on Linux and 3.14 on Windows
 3. **Install** dependencies with `pip install -e ".[dev]"`
 4. **Lint** with ruff across `src/` and `tests/`
 5. **Test** with pytest

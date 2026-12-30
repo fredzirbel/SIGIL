@@ -156,7 +156,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
     """
     from sigil.converter.sentinel import SentinelConverter
     from sigil.converter.splunk import SplunkConverter
-    from sigil.validator.schema import parse_rule_file, validate_directory
+    from sigil.validator.schema import validate_directory
 
     rules_dir = _resolve_dir(args.rules_dir, "Rules directory")
     target = args.target.lower()
@@ -178,15 +178,14 @@ def cmd_convert(args: argparse.Namespace) -> int:
     results = []
     for check in checked:
         path = Path(check.rule_path)
-        if not check.valid:
+        if not check.rule:
             results.append(ConversionResult(
                 rule_id="", rule_title=path.name, target=target, query="", errors=check.errors,
             ))
             continue
 
-        rule = parse_rule_file(path)
         raw_yaml = path.read_text(encoding="utf-8")
-        result = converter.convert(raw_yaml, rule.id, rule.title)
+        result = converter.convert(raw_yaml, check.rule.id, check.rule.title)
         results.append(result)
 
     # Build Rich table
@@ -308,9 +307,18 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         Exit code — always 0 (coverage is informational).
     """
     from sigil.attack.mapper import build_coverage
+    from sigil.validator.schema import validate_directory
 
     rules_dir = _resolve_dir(args.rules_dir, "Rules directory")
-    report = build_coverage(rules_dir)
+    checked = validate_directory(rules_dir)
+    rules = [check.rule for check in checked if check.rule]
+    report = build_coverage(rules)
+
+    if invalid := len(checked) - len(rules):
+        console.print(
+            f"[yellow]Not counted: {invalid} invalid rules.[/yellow] "
+            "Run 'sigil validate' for details."
+        )
 
     # Header panel
     pct = report.coverage_percentage

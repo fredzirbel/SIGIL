@@ -1,4 +1,4 @@
-"""YAML configuration loader with local override support."""
+"""Configuration loading for SIGIL."""
 
 from __future__ import annotations
 
@@ -6,41 +6,24 @@ from pathlib import Path
 
 import yaml
 
-DEFAULT_CONFIG = Path(__file__).resolve().parent.parent.parent / "config" / "default.yaml"
-LOCAL_CONFIG = Path(__file__).resolve().parent.parent.parent / "config" / "local.yaml"
+ROOT = Path(__file__).resolve().parent.parent.parent
+DEFAULT_CONFIG = ROOT / "config" / "default.yaml"
+LOCAL_CONFIG = ROOT / "config" / "local.yaml"
 
 
-def load_config(config_path: Path | None = None) -> dict:
-    """Load configuration from YAML with optional local override.
-
-    Precedence: config_path > config/local.yaml > config/default.yaml
-
-    Args:
-        config_path: Explicit config file path. If None, uses default + local overlay.
-
-    Returns:
-        Merged configuration dictionary.
-    """
+def load_config() -> dict:
+    """Load ``config/default.yaml``, then apply ``config/local.yaml`` on top of it."""
     config: dict = {}
-
-    # Load default config
-    if DEFAULT_CONFIG.exists():
-        with open(DEFAULT_CONFIG, encoding="utf-8") as f:
-            config = yaml.safe_load(f) or {}
-
-    # Overlay local config (if it exists)
-    if LOCAL_CONFIG.exists():
-        with open(LOCAL_CONFIG, encoding="utf-8") as f:
-            local = yaml.safe_load(f) or {}
-            config = _deep_merge(config, local)
-
-    # Overlay explicit config path
-    if config_path and config_path.exists():
-        with open(config_path, encoding="utf-8") as f:
-            explicit = yaml.safe_load(f) or {}
-            config = _deep_merge(config, explicit)
-
+    for path in (DEFAULT_CONFIG, LOCAL_CONFIG):
+        if path.exists():
+            with open(path, encoding="utf-8") as f:
+                _deep_merge(config, yaml.safe_load(f) or {})
     return config
+
+
+def get_rules_dir() -> Path:
+    """Return the folder with the rules that the dashboard shows."""
+    return (ROOT / load_config().get("rules_dir", "rules")).resolve()
 
 
 def _deep_merge(base: dict, override: dict) -> dict:

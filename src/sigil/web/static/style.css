@@ -353,7 +353,7 @@ a:hover {
 .badge-level.high     { background-color: #e65100; color: #ffcc80; }
 .badge-level.medium   { background-color: #f57f17; color: #fff9c4; }
 .badge-level.low      { background-color: #33691e; color: #c5e1a5; }
-.badge-level.info     { background-color: #1a237e; color: #9fa8da; }
+.badge-level.informational   { background-color: #1a237e; color: #9fa8da; }
 
 /* Tags */
 .tag {

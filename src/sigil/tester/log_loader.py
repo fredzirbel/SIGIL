@@ -35,11 +35,6 @@ class SampleLog:
     log_source: dict = field(default_factory=dict)
     events: list[dict] = field(default_factory=list)
 
-    @property
-    def is_malicious(self) -> bool:
-        """Whether this log is expected to trigger detections."""
-        return len(self.should_match_rules) > 0
-
 
 def load_sample_log(path: Path) -> SampleLog:
     """Load a single sample log JSON file.

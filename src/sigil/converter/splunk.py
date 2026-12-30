@@ -20,14 +20,6 @@ class SplunkConverter(BaseConverter):
     name = "Splunk SPL"
     target_siem = "splunk"
 
-    def __init__(self, pipeline: str = "sysmon") -> None:
-        """Initialize the Splunk converter.
-
-        Args:
-            pipeline: Processing pipeline to apply. Currently supports 'sysmon'.
-        """
-        self._pipeline_name = pipeline
-
     def convert(self, raw_yaml: str, rule_id: str, rule_title: str) -> ConversionResult:
         """Convert a Sigma rule to Splunk SPL.
 
@@ -52,7 +44,7 @@ class SplunkConverter(BaseConverter):
                     rule_title=rule_title,
                     target=self.target_siem,
                     query="",
-                    pipeline_applied=self._pipeline_name,
+                    pipeline_applied="sysmon",
                     errors=["No SPL query generated — rule may use unsupported logsource"],
                 )
 
@@ -61,7 +53,7 @@ class SplunkConverter(BaseConverter):
                 rule_title=rule_title,
                 target=self.target_siem,
                 query=queries[0],
-                pipeline_applied=self._pipeline_name,
+                pipeline_applied="sysmon",
             )
 
         except Exception as exc:
@@ -70,6 +62,6 @@ class SplunkConverter(BaseConverter):
                 rule_title=rule_title,
                 target=self.target_siem,
                 query="",
-                pipeline_applied=self._pipeline_name,
+                pipeline_applied="sysmon",
                 errors=[f"Conversion error: {exc}"],
             )

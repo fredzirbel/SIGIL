@@ -7,7 +7,6 @@ Serves an ATT&CK coverage heatmap at ``/`` and JSON API endpoints via
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -16,13 +15,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import sigil
-from sigil.attack.mapper import build_coverage, extract_attack_tags
+from sigil.attack.mapper import build_coverage
 from sigil.attack.matrix import TACTICS
-from sigil.config import load_config
-from sigil.validator.schema import parse_rule_file, validate_directory
+from sigil.web.router import load_rules, rule_data
 from sigil.web.router import router as api_router
-
-logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -46,21 +42,6 @@ templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 app.include_router(api_router)
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-def _rules_dir() -> Path:
-    """Resolve the rules directory from configuration or default."""
-    config = load_config()
-    raw = config.get("rules_dir", "rules")
-    path = Path(raw)
-    if not path.is_absolute():
-        path = Path(__file__).resolve().parent.parent.parent.parent / raw
-    return path.resolve()
-
-
 def _page_context(active_page: str) -> dict:
     """Collect the coverage and rule data that both pages show.
 
@@ -70,8 +51,8 @@ def _page_context(active_page: str) -> dict:
     Returns:
         Template variables for ``dashboard.html`` and ``rules.html``.
     """
-    rules_dir = _rules_dir()
-    report = build_coverage(rules_dir)
+    checked = load_rules()
+    report = build_coverage(check.rule for check in checked if check.rule)
 
     tactic_techniques = {
         tactic: sorted(report.tactics.get(tactic, []), key=lambda c: c.technique_id)
@@ -83,25 +64,6 @@ def _page_context(active_page: str) -> dict:
     }
     max_rows = max((len(techs) for techs in tactic_techniques.values()), default=0)
 
-    validation_map = {r.rule_path: r for r in validate_directory(rules_dir)}
-    rules_data: list[dict] = []
-    for yml_path in sorted(rules_dir.rglob("*.yml")):
-        try:
-            rule = parse_rule_file(yml_path)
-        except Exception:
-            logger.warning("Skipping unparseable rule: %s", yml_path)
-            continue
-
-        result = validation_map.get(str(yml_path))
-        rules_data.append({
-            "title": rule.title,
-            "description": rule.description,
-            "level": rule.level.value,
-            "status": rule.status.value,
-            "valid": result.valid if result else False,
-            "attack_tags": extract_attack_tags(rule),
-        })
-
     return {
         "active_page": active_page,
         "version": sigil.__version__,
@@ -112,7 +74,7 @@ def _page_context(active_page: str) -> dict:
         "coverage_pct": report.coverage_percentage,
         "covered_count": report.total_techniques_covered,
         "total_count": report.total_techniques_in_matrix,
-        "rules": rules_data,
+        "rules": [rule_data(check) for check in checked],
     }
 
 

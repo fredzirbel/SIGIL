@@ -59,6 +59,7 @@ class ValidationResult(BaseModel):
     valid: bool
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    rule: SigmaRule | None = None  # the parsed rule, only if it is valid
 
 
 # ---------------------------------------------------------------------------
