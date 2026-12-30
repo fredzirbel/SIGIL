@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "LSASS memory dump with the 64-bit ProcDump - malicious",
+        "should_match_rules": [
+            "9fe5a108-2d78-441e-83b3-5d3c8a7e15d4"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Temp\\procdump64.exe",
+            "CommandLine": "procdump64.exe -accepteula -ma lsass.exe C:\\Temp\\out.dmp",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

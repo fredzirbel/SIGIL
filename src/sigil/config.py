@@ -25,18 +25,18 @@ def load_config(config_path: Path | None = None) -> dict:
 
     # Load default config
     if DEFAULT_CONFIG.exists():
-        with open(DEFAULT_CONFIG) as f:
+        with open(DEFAULT_CONFIG, encoding="utf-8") as f:
             config = yaml.safe_load(f) or {}
 
     # Overlay local config (if it exists)
     if LOCAL_CONFIG.exists():
-        with open(LOCAL_CONFIG) as f:
+        with open(LOCAL_CONFIG, encoding="utf-8") as f:
             local = yaml.safe_load(f) or {}
             config = _deep_merge(config, local)
 
     # Overlay explicit config path
     if config_path and config_path.exists():
-        with open(config_path) as f:
+        with open(config_path, encoding="utf-8") as f:
             explicit = yaml.safe_load(f) or {}
             config = _deep_merge(config, explicit)
 

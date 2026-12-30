@@ -18,7 +18,7 @@ SIGIL is a complete Detection-as-Code pipeline for Sigma rules. It validates rul
 
 - **Schema Validation**: validates required fields, UUID format, ATT&CK tag syntax, detection structure, and severity/status enums against the Sigma specification
 - **SIEM Conversion**: converts Sigma rules to Splunk SPL and Microsoft Sentinel KQL via pySigma backends with pipeline transforms
-- **Rule Testing**: evaluates rules against sample log files producing true positive, false positive, true negative, and false negative verdicts
+- **Rule Testing**: checks rules against sample log files, giving true positive, false positive, true negative and false negative verdicts. A rule without a sample that it should find, or a file that can't be read, fails the run
 - **ATT&CK Coverage Mapping**: extracts technique tags from rules and cross-references a 100+ technique Enterprise matrix to identify detection gaps
 - **Web Dashboard**: FastAPI-powered dark-themed heatmap showing per-tactic coverage with color-coded cells and rule validation status
 - **Full Pipeline**: single CLI command chains validate, convert, test, and coverage stages with pass/fail exit codes for CI/CD
@@ -97,10 +97,29 @@ The `sigil pipeline` command executes four stages sequentially. Each stage produ
 
 | Stage | What It Does |
 |-------|-------------|
-| **Validate** | Parses every `.yml` file, checks required fields (`title`, `id`, `logsource`, `detection`, `level`, `status`), validates UUID format, status/level enums, and ATT&CK tag syntax |
+| **Validate** | Parses every `.yml` file, checks required fields (`title`, `id`, `logsource`, `detection`, `level`, `status`), validates UUID format, status/level enums, ATT&CK tag syntax, and the condition and modifiers of the detection |
 | **Convert** | Feeds each rule through the pySigma backend for the target SIEM, producing native queries (SPL or KQL) with field mapping pipelines |
-| **Test** | Matches rules against sample log JSON files by log source, evaluates detection conditions, and classifies results as TP/FP/TN/FN |
+| **Test** | Matches rules against sample log JSON files by log source, evaluates detection conditions, and classifies results as TP/FP/TN/FN. Every rule needs at least one sample that it should find |
 | **Coverage** | Extracts `attack.tXXXX` tags, maps them to a 100+ technique Enterprise matrix, and reports per-tactic coverage with gap identification |
+
+### Adding a sample log
+
+Each rule needs a JSON file in `sample_logs/` with an event that it should find. `log_source` must match the rule's `logsource`, and `should_match_rules` lists the ids of the rules that should match. Leave that list empty for a harmless event that no rule should find.
+
+```json
+{
+    "metadata": {
+        "description": "What happens in this event",
+        "should_match_rules": ["the id of the rule"],
+        "log_source": {"category": "process_creation", "product": "windows"}
+    },
+    "events": [
+        {"Image": "C:\\Temp\\example.exe", "CommandLine": "example.exe --run"}
+    ]
+}
+```
+
+The tester reads conditions with pySigma, the library that also writes the queries. It checks the logic of a rule, not what a query finds in a real workspace. Give a rule one condition: several conditions in a list are rejected, so join them with `or`.
 
 ## Sample Rules
 

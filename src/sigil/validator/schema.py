@@ -1,8 +1,7 @@
 """Sigma rule YAML validation against the Sigma specification.
 
-Validates required fields, UUID format, ATT&CK tag syntax, and detection
-structure without relying on pySigma — demonstrating direct knowledge of
-the Sigma rule specification.
+Validates required fields, UUID format and ATT&CK tag syntax. pySigma checks the
+detection block, so a mistake in a condition or modifier shows up here.
 """
 
 from __future__ import annotations
@@ -12,7 +11,9 @@ import uuid
 from pathlib import Path
 
 import yaml
+from pydantic import ValidationError
 
+from sigil.detection import parse_detection
 from sigil.models import SigmaRule, ValidationResult
 
 # ATT&CK tag pattern: attack.tXXXX or attack.tXXXX.XXX or attack.tactic_name
@@ -37,13 +38,13 @@ def validate_rule_file(path: Path) -> ValidationResult:
 
     # --- Parse YAML ---
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             raw = yaml.safe_load(f)
     except FileNotFoundError:
         return ValidationResult(
             rule_path=str(path), valid=False, errors=[f"File not found: {path}"]
         )
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, UnicodeDecodeError) as exc:
         return ValidationResult(
             rule_path=str(path), valid=False, errors=[f"YAML parse error: {exc}"]
         )
@@ -70,6 +71,12 @@ def validate_rule_file(path: Path) -> ValidationResult:
     # --- ATT&CK tags ---
     warnings = _validate_tags(raw.get("tags", []), warnings)
 
+    if not errors:
+        try:
+            _to_rule(raw, path)
+        except ValidationError as exc:
+            errors = [f"'{e['loc'][0]}': {e['msg']}" for e in exc.errors()]
+
     valid = len(errors) == 0
 
     return ValidationResult(rule_path=str(path), valid=valid, errors=errors, warnings=warnings)
@@ -87,12 +94,17 @@ def parse_rule_file(path: Path) -> SigmaRule:
     Raises:
         ValueError: If the file cannot be parsed or is missing required fields.
     """
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         raw = yaml.safe_load(f)
 
     if not isinstance(raw, dict):
         raise ValueError(f"File does not contain a YAML mapping: {path}")
 
+    return _to_rule(raw, path)
+
+
+def _to_rule(raw: dict, path: Path) -> SigmaRule:
+    """Build the model from the parsed YAML."""
     return SigmaRule(
         title=raw["title"],
         id=raw["id"],
@@ -119,8 +131,16 @@ def validate_directory(rules_dir: Path) -> list[ValidationResult]:
         List of ValidationResult for each rule file found.
     """
     results: list[ValidationResult] = []
+    first_with_id: dict[str, str] = {}
     for path in sorted(rules_dir.rglob("*.yml")):
-        results.append(validate_rule_file(path))
+        result = validate_rule_file(path)
+        if result.valid:
+            rule_id = parse_rule_file(path).id.lower()
+            if rule_id in first_with_id:
+                result.valid = False
+                result.errors.append(f"Same 'id' as {first_with_id[rule_id]}")
+            first_with_id.setdefault(rule_id, path.name)
+        results.append(result)
     return results
 
 
@@ -141,12 +161,12 @@ def _validate_fields(
         errors.append(f"Invalid UUID format for 'id': '{rule_id}'")
 
     # Status enum
-    status = str(raw.get("status", "")).lower()
+    status = str(raw.get("status"))
     if status not in VALID_STATUSES:
         errors.append(f"Invalid status '{status}'. Must be one of: {', '.join(VALID_STATUSES)}")
 
     # Level enum
-    level = str(raw.get("level", "")).lower()
+    level = str(raw.get("level"))
     if level not in VALID_LEVELS:
         errors.append(f"Invalid level '{level}'. Must be one of: {', '.join(VALID_LEVELS)}")
 
@@ -182,6 +202,12 @@ def _validate_detection(detection: dict, errors: list[str]) -> list[str]:
     selections = [k for k in detection if k != "condition"]
     if not selections:
         errors.append("Detection block must define at least one selection")
+
+    if not errors:
+        try:
+            parse_detection(detection)
+        except ValueError as exc:
+            errors.append(f"Detection: {exc}")
 
     return errors
 

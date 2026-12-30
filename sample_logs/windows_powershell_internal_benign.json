@@ -15,6 +15,14 @@
             "DestinationIp": "10.0.0.20",
             "DestinationPort": "5985",
             "User": "CORP\\admin"
+        },
+        {
+            "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "Initiated": "true",
+            "SourceIp": "10.0.0.15",
+            "DestinationIp": "172.31.4.20",
+            "DestinationPort": "5985",
+            "User": "CORP\\admin"
         }
     ]
 }
