@@ -9,7 +9,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src/ src/
 COPY rules/ rules/
-COPY config/ config/
+COPY config/default.yaml config/
 COPY sample_logs/ sample_logs/
 
 # Install the package

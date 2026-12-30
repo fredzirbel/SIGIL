@@ -21,10 +21,6 @@ ENV/
 # Config overrides (may contain secrets)
 config/local.yaml
 
-# SQLite databases
-*.db
-*.sqlite
-
 # OS
 .DS_Store
 Thumbs.db

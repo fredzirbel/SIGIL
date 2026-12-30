@@ -11,7 +11,7 @@ from pathlib import Path
 from sigil.detection import matches, parse_detection
 from sigil.models import SigmaRule, TestResult, TestVerdict
 from sigil.tester.log_loader import SampleLog, load_sample_logs
-from sigil.validator.schema import parse_rule_file, validate_directory
+from sigil.validator.schema import validate_directory
 
 
 def evaluate_rule(
@@ -86,13 +86,12 @@ def evaluate_ruleset(
 
     for check in checked:
         name = Path(check.rule_path).name
-        if not check.valid:
+        if not check.rule:
             problems.append(f"{name}: not tested, the rule is invalid: {'; '.join(check.errors)}")
             continue
 
-        rule = parse_rule_file(Path(check.rule_path))
         try:
-            found = evaluate_rule(rule, sample_logs)
+            found = evaluate_rule(check.rule, sample_logs)
         except ValueError as exc:
             problems.append(f"{name}: not tested. {exc}")
             continue
@@ -101,7 +100,7 @@ def evaluate_ruleset(
         if not any(result.expected_match for result in found):
             problems.append(
                 f"{name}: no sample log shows what it should find. Add one with the same "
-                f"log_source and with {rule.id} in should_match_rules"
+                f"log_source and with {check.rule.id} in should_match_rules"
             )
 
     return results, problems

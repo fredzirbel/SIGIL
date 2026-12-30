@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from sigil.attack.mapper import build_coverage, extract_attack_tags, get_technique_info
+from sigil.attack.mapper import build_coverage, extract_attack_tags
 from sigil.attack.matrix import ENTERPRISE_MATRIX, TACTICS
 from sigil.models import SigmaRule
-from sigil.validator.schema import parse_rule_file
+from sigil.validator.schema import parse_rule_file, validate_directory
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "sample_rules"
 PROJECT_RULES = Path(__file__).resolve().parent.parent.parent / "rules"
@@ -14,6 +14,10 @@ PROJECT_RULES = Path(__file__).resolve().parent.parent.parent / "rules"
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+def _rules(directory: Path) -> list[SigmaRule]:
+    return [check.rule for check in validate_directory(directory) if check.rule]
+
 
 def _make_rule(tags: list[str]) -> SigmaRule:
     """Create a minimal SigmaRule with the given tags for testing."""
@@ -113,7 +117,7 @@ class TestBuildCoverage:
 
     def test_coverage_from_fixtures(self) -> None:
         """Coverage built from the fixture sample_rules directory should be valid."""
-        report = build_coverage(FIXTURES)
+        report = build_coverage(_rules(FIXTURES))
         # Fixtures contain valid_rule (T1059.001) and rule_with_attack_tags
         # (T1059.001, T1547.001).  Invalid rules lack parseable tags.
         assert report.total_techniques_covered >= 2
@@ -122,7 +126,7 @@ class TestBuildCoverage:
 
     def test_coverage_from_project_rules(self) -> None:
         """Coverage from the full rules/ directory should pick up all 8 sample techniques."""
-        report = build_coverage(PROJECT_RULES)
+        report = build_coverage(_rules(PROJECT_RULES))
 
         expected_techniques = {
             "T1059.001", "T1003.001", "T1547.001", "T1071.001",
@@ -139,7 +143,7 @@ class TestBuildCoverage:
 
     def test_coverage_percentage_calculation(self) -> None:
         """The percentage should equal (covered / total) * 100."""
-        report = build_coverage(FIXTURES)
+        report = build_coverage(_rules(FIXTURES))
         expected_pct = round(
             (report.total_techniques_covered / report.total_techniques_in_matrix) * 100,
             2,
@@ -148,13 +152,13 @@ class TestBuildCoverage:
 
     def test_all_tactics_present_in_report(self) -> None:
         """The report should have an entry for every tactic, even empty ones."""
-        report = build_coverage(FIXTURES)
+        report = build_coverage(_rules(FIXTURES))
         for tactic in TACTICS:
             assert tactic in report.tactics
 
     def test_empty_directory_yields_zero_coverage(self, tmp_path: Path) -> None:
         """An empty directory should result in 0% coverage."""
-        report = build_coverage(tmp_path)
+        report = build_coverage(_rules(tmp_path))
         assert report.total_techniques_covered == 0
         assert report.coverage_percentage == 0.0
         assert len(report.gaps) > 0
@@ -170,7 +174,7 @@ class TestGapIdentification:
 
     def test_gaps_are_uncovered_techniques(self) -> None:
         """Every entry in gaps should have rule_count == 0."""
-        report = build_coverage(FIXTURES)
+        report = build_coverage(_rules(FIXTURES))
         for gap in report.gaps:
             assert gap.rule_count == 0, (
                 f"{gap.technique_id} listed as gap but has {gap.rule_count} rules"
@@ -178,13 +182,13 @@ class TestGapIdentification:
 
     def test_gaps_outnumber_covered(self) -> None:
         """With only a handful of fixture rules, gaps should far outnumber covered."""
-        report = build_coverage(FIXTURES)
+        report = build_coverage(_rules(FIXTURES))
         # We have ~105 techniques and only 2 covered from fixtures
         assert len(report.gaps) > report.total_techniques_covered
 
     def test_covered_technique_not_in_gaps(self) -> None:
         """Techniques that are covered should not appear in the gaps list."""
-        report = build_coverage(FIXTURES)
+        report = build_coverage(_rules(FIXTURES))
         gap_ids = {g.technique_id for g in report.gaps}
         covered_ids: set[str] = set()
         for entries in report.tactics.values():
@@ -197,40 +201,7 @@ class TestGapIdentification:
 
     def test_empty_directory_all_techniques_are_gaps(self, tmp_path: Path) -> None:
         """With no rules, every technique should appear in the gaps list."""
-        report = build_coverage(tmp_path)
+        report = build_coverage(_rules(tmp_path))
         gap_technique_ids = {g.technique_id for g in report.gaps}
         for tech_id in ENTERPRISE_MATRIX:
             assert tech_id in gap_technique_ids
-
-
-# ---------------------------------------------------------------------------
-# get_technique_info
-# ---------------------------------------------------------------------------
-
-
-class TestGetTechniqueInfo:
-    """Tests for get_technique_info."""
-
-    def test_known_technique(self) -> None:
-        """Looking up a known technique should return its name and tactics."""
-        info = get_technique_info("T1059.001")
-        assert info is not None
-        assert info["name"] == "PowerShell"
-        assert "execution" in info["tactics"]
-
-    def test_case_insensitive_lookup(self) -> None:
-        """Technique lookup should be case-insensitive."""
-        info = get_technique_info("t1059.001")
-        assert info is not None
-        assert info["name"] == "PowerShell"
-
-    def test_unknown_technique(self) -> None:
-        """Looking up a non-existent technique should return None."""
-        info = get_technique_info("T9999.999")
-        assert info is None
-
-    def test_parent_technique(self) -> None:
-        """Looking up a parent technique (no sub-technique) should work."""
-        info = get_technique_info("T1059")
-        assert info is not None
-        assert info["name"] == "Command and Scripting Interpreter"

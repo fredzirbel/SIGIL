@@ -6,28 +6,49 @@ results, consumed by the dashboard template or external tooling.
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
 from sigil.attack.mapper import build_coverage, extract_attack_tags
-from sigil.config import load_config
-from sigil.validator.schema import parse_rule_file, validate_directory
-
-logger = logging.getLogger(__name__)
+from sigil.config import get_rules_dir
+from sigil.models import ValidationResult
+from sigil.validator.schema import validate_directory
 
 router = APIRouter(prefix="/api", tags=["api"])
 
 
-def _rules_dir() -> Path:
-    """Resolve the rules directory from configuration or default."""
-    config = load_config()
-    raw = config.get("rules_dir", "rules")
-    path = Path(raw)
-    if not path.is_absolute():
-        path = Path(__file__).resolve().parent.parent.parent.parent / raw
-    return path.resolve()
+def load_rules() -> list[ValidationResult]:
+    """Read the rules for one request.
+
+    Raises:
+        HTTPException: If the folder is missing. That is not the same as no rules.
+    """
+    rules_dir = get_rules_dir()
+    if not rules_dir.is_dir():
+        raise HTTPException(
+            status_code=500,
+            detail="The rules folder is missing. Check rules_dir in the config folder.",
+        )
+    return validate_directory(rules_dir)
+
+
+def rule_data(check: ValidationResult) -> dict:
+    """Describe a rule for the page and the API. An invalid rule keeps its file name."""
+    rule = check.rule
+    return {
+        "title": rule.title if rule else Path(check.rule_path).name,
+        "id": rule.id if rule else "",
+        "status": rule.status.value if rule else "",
+        "level": rule.level.value if rule else "",
+        "description": rule.description if rule else "",
+        "author": rule.author if rule else "",
+        "valid": check.valid,
+        "errors": check.errors,
+        "warnings": check.warnings,
+        "attack_tags": extract_attack_tags(rule) if rule else [],
+        "tags": rule.tags if rule else [],
+    }
 
 
 @router.get("/coverage")
@@ -38,14 +59,7 @@ def get_coverage() -> dict:
         Dict containing coverage percentage, per-tactic breakdowns,
         covered technique counts, and gap list.
     """
-    rules_dir = _rules_dir()
-    if not rules_dir.is_dir():
-        raise HTTPException(
-            status_code=500,
-            detail=f"Rules directory not found: {rules_dir}",
-        )
-
-    report = build_coverage(rules_dir)
+    report = build_coverage(check.rule for check in load_rules() if check.rule)
 
     tactics_data: dict[str, list[dict]] = {}
     for tactic, coverages in report.tactics.items():
@@ -86,40 +100,9 @@ def get_rules() -> dict:
         Dict with a ``rules`` list containing each rule's metadata,
         validation result, and ATT&CK technique tags.
     """
-    rules_dir = _rules_dir()
-    if not rules_dir.is_dir():
-        raise HTTPException(
-            status_code=500,
-            detail=f"Rules directory not found: {rules_dir}",
-        )
-
-    validation_results = validate_directory(rules_dir)
-    validation_map = {r.rule_path: r for r in validation_results}
-
-    rules_data: list[dict] = []
-    for yml_path in sorted(rules_dir.rglob("*.yml")):
-        try:
-            rule = parse_rule_file(yml_path)
-        except Exception:
-            logger.warning("Skipping unparseable rule: %s", yml_path)
-            continue
-
-        vr = validation_map.get(str(yml_path))
-        attack_tags = extract_attack_tags(rule)
-
-        rules_data.append({
-            "title": rule.title,
-            "id": rule.id,
-            "status": rule.status.value,
-            "level": rule.level.value,
-            "description": rule.description,
-            "author": rule.author,
-            "file_path": str(yml_path.relative_to(rules_dir)),
-            "valid": vr.valid if vr else False,
-            "errors": vr.errors if vr else [],
-            "warnings": vr.warnings if vr else [],
-            "attack_tags": attack_tags,
-            "tags": rule.tags,
-        })
-
-    return {"rules": rules_data, "total": len(rules_data)}
+    rules_dir = get_rules_dir()
+    rules = [
+        {**rule_data(check), "file_path": str(Path(check.rule_path).relative_to(rules_dir))}
+        for check in load_rules()
+    ]
+    return {"rules": rules, "total": len(rules)}

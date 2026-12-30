@@ -71,15 +71,16 @@ def validate_rule_file(path: Path) -> ValidationResult:
     # --- ATT&CK tags ---
     warnings = _validate_tags(raw.get("tags", []), warnings)
 
+    rule = None
     if not errors:
         try:
-            _to_rule(raw, path)
+            rule = _to_rule(raw, path)
         except ValidationError as exc:
             errors = [f"'{e['loc'][0]}': {e['msg']}" for e in exc.errors()]
 
-    valid = len(errors) == 0
-
-    return ValidationResult(rule_path=str(path), valid=valid, errors=errors, warnings=warnings)
+    return ValidationResult(
+        rule_path=str(path), valid=rule is not None, errors=errors, warnings=warnings, rule=rule,
+    )
 
 
 def parse_rule_file(path: Path) -> SigmaRule:
@@ -122,7 +123,9 @@ def _to_rule(raw: dict, path: Path) -> SigmaRule:
 
 
 def validate_directory(rules_dir: Path) -> list[ValidationResult]:
-    """Validate all Sigma YAML files in a directory tree.
+    """Read and validate all Sigma YAML files in a directory tree.
+
+    Every command and web page gets its rules here, so they agree about each file.
 
     Args:
         rules_dir: Root directory containing .yml rule files.
@@ -134,10 +137,11 @@ def validate_directory(rules_dir: Path) -> list[ValidationResult]:
     first_with_id: dict[str, str] = {}
     for path in sorted(rules_dir.rglob("*.yml")):
         result = validate_rule_file(path)
-        if result.valid:
-            rule_id = parse_rule_file(path).id.lower()
+        if result.rule:
+            rule_id = result.rule.id.lower()
             if rule_id in first_with_id:
                 result.valid = False
+                result.rule = None
                 result.errors.append(f"Same 'id' as {first_with_id[rule_id]}")
             first_with_id.setdefault(rule_id, path.name)
         results.append(result)

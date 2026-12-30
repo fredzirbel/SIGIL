@@ -1,21 +1,17 @@
 """MITRE ATT&CK coverage analysis from Sigma rule tags.
 
-Scans a directory of Sigma rules, extracts ATT&CK technique IDs from their
-tags, and produces a :class:`~sigil.models.CoverageReport` showing which
-techniques are covered, how many rules map to each, and where the gaps are.
+Extracts ATT&CK technique IDs from the tags of Sigma rules, and produces a
+:class:`~sigil.models.CoverageReport` showing which techniques are covered,
+how many rules map to each, and where the gaps are.
 """
 
 from __future__ import annotations
 
-import logging
 import re
-from pathlib import Path
+from collections.abc import Iterable
 
 from sigil.attack.matrix import ENTERPRISE_MATRIX, TACTICS
 from sigil.models import AttackCoverage, CoverageReport, SigmaRule
-from sigil.validator.schema import parse_rule_file
-
-logger = logging.getLogger(__name__)
 
 # Matches tags like "attack.t1059" or "attack.t1059.001" (case-insensitive).
 _TECHNIQUE_TAG_RE = re.compile(r"^attack\.(t\d{4}(?:\.\d{3})?)$", re.IGNORECASE)
@@ -48,15 +44,14 @@ def extract_attack_tags(rule: SigmaRule) -> list[str]:
     return sorted(seen)
 
 
-def build_coverage(rules_dir: Path) -> CoverageReport:
-    """Build a full ATT&CK coverage report from a directory of Sigma rules.
+def build_coverage(rules: Iterable[SigmaRule]) -> CoverageReport:
+    """Build a full ATT&CK coverage report from Sigma rules.
 
-    The function recursively walks *rules_dir* for ``*.yml`` files, parses
-    each one, extracts technique tags, and cross-references them against
+    Technique tags are cross-referenced against
     :data:`~sigil.attack.matrix.ENTERPRISE_MATRIX`.
 
     Args:
-        rules_dir: Root directory containing ``.yml`` Sigma rule files.
+        rules: The valid rules. An invalid rule can't cover anything.
 
     Returns:
         A :class:`~sigil.models.CoverageReport` with per-tactic coverage,
@@ -65,13 +60,7 @@ def build_coverage(rules_dir: Path) -> CoverageReport:
     # -- Collect technique -> rule mappings --------------------------------
     technique_rules: dict[str, list[str]] = {}
 
-    for yml_path in sorted(rules_dir.rglob("*.yml")):
-        try:
-            rule = parse_rule_file(yml_path)
-        except Exception:
-            logger.warning("Skipping unparseable rule: %s", yml_path)
-            continue
-
+    for rule in rules:
         technique_ids = extract_attack_tags(rule)
         for tid in technique_ids:
             technique_rules.setdefault(tid, []).append(rule.id)
@@ -112,16 +101,3 @@ def build_coverage(rules_dir: Path) -> CoverageReport:
         tactics=tactics_map,
         gaps=gaps,
     )
-
-
-def get_technique_info(technique_id: str) -> dict | None:
-    """Look up a technique's name and tactics from the static matrix.
-
-    Args:
-        technique_id: ATT&CK technique ID, e.g. ``"T1059.001"``.
-
-    Returns:
-        A dict with ``"name"`` and ``"tactics"`` keys, or ``None`` if the
-        ID is not present in the local matrix subset.
-    """
-    return ENTERPRISE_MATRIX.get(technique_id.upper())
