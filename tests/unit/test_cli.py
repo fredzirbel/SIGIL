@@ -110,13 +110,13 @@ def test_private_addresses_are_not_outbound(address: str, found: int) -> None:
 
 
 def test_the_summary_is_short_and_details_are_on_request(capsys, monkeypatch) -> None:
-    monkeypatch.setenv("COLUMNS", "80")
+    monkeypatch.setenv("COLUMNS", "79")
     pipeline = ("pipeline", RULES, "-t", "sentinel", "-l", LOGS)
 
     assert _run(*pipeline) == 0
     short = capsys.readouterr().out
     assert len(short.splitlines()) < 12
-    assert "have not" in short
+    assert "have not been run in Sentinel" in " ".join(short.split())
 
     assert _run(*pipeline, "--details") == 0
     details = capsys.readouterr().out
