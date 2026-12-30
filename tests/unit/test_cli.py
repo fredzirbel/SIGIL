@@ -107,3 +107,28 @@ def test_private_addresses_are_not_outbound(address: str, found: int) -> None:
     log = load_sample_log(Path(LOGS) / "windows_powershell_outbound_malicious.json")
     log.events[0]["DestinationIp"] = address
     assert evaluate_rule(rule, [log])[0].actual_match is bool(found)
+
+
+def test_the_summary_is_short_and_details_are_on_request(capsys, monkeypatch) -> None:
+    monkeypatch.setenv("COLUMNS", "79")
+    pipeline = ("pipeline", RULES, "-t", "sentinel", "-l", LOGS)
+
+    assert _run(*pipeline) == 0
+    short = capsys.readouterr().out
+    assert len(short.splitlines()) < 12
+    assert "have not been run in Sentinel" in " ".join(short.split())
+
+    assert _run(*pipeline, "--details") == 0
+    details = capsys.readouterr().out
+    assert "_Im_ProcessEvent" in details
+    assert "ignored, as it should" in details
+
+
+def test_a_wrong_result_names_the_rule_and_the_sample(tmp_path: Path, capsys) -> None:
+    logs = _copy_logs(tmp_path)
+    sample = logs / "windows_schtasks_malicious.json"
+    sample.write_text(sample.read_text(encoding="utf-8").replace("/create", "/query"))
+
+    assert _run("test", RULES, "-l", str(logs)) == 1
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Scheduled Task Creation via Command Line: windows_schtasks_malicious.json MISSED" in out

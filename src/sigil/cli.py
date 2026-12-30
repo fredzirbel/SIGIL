@@ -16,6 +16,8 @@ Usage examples::
     sigil coverage rules/
     sigil pipeline rules/ -t splunk -l sample_logs/
     sigil dashboard
+
+Each command prints a short summary. ``--details`` shows everything behind it.
 """
 
 from __future__ import annotations
@@ -26,11 +28,12 @@ import sys
 from pathlib import Path
 
 from rich.console import Console
+from rich.padding import Padding
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from sigil.models import ConversionResult
+from sigil.models import ConversionResult, TestResult, TestVerdict
 
 # ---------------------------------------------------------------------------
 # Lazy helpers — keep top-level import lightweight so ``--help`` is instant.
@@ -64,58 +67,52 @@ def _resolve_dir(raw: str, label: str) -> Path:
 
 
 # =========================================================================
+# Output
+# =========================================================================
+
+
+def _say(ok: bool, text: str) -> None:
+    """Print one result line. Words, not symbols: some Windows terminals lack those."""
+    style, word = ("green", "OK  ") if ok else ("bold red", "FAIL")
+    console.print(Text.assemble((word, style), "  ", text))
+
+
+def _say_problems(problems: list[str]) -> None:
+    for problem in problems:
+        console.print(Padding(Text(problem), (0, 0, 0, 6)))
+
+
+def _describe(result: TestResult) -> str:
+    """Say in words what a test showed."""
+    return {
+        TestVerdict.TRUE_POSITIVE: "found, as it should",
+        TestVerdict.TRUE_NEGATIVE: "ignored, as it should",
+        TestVerdict.FALSE_POSITIVE: "FOUND BY MISTAKE (false positive)",
+        TestVerdict.FALSE_NEGATIVE: "MISSED (false negative)",
+    }[result.verdict]
+
+
+# =========================================================================
 # Subcommand: validate
 # =========================================================================
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    """Run schema validation on all Sigma rules in a directory.
-
-    Args:
-        args: Parsed CLI arguments (expects ``rules_dir``).
-
-    Returns:
-        Exit code — 0 if all rules are valid, 1 otherwise.
-    """
+    """Check all Sigma rules in a directory. Return 0 if every rule is valid."""
     from sigil.validator.schema import validate_directory
 
-    rules_dir = _resolve_dir(args.rules_dir, "Rules directory")
-    results = validate_directory(rules_dir)
+    results = validate_directory(_resolve_dir(args.rules_dir, "Rules directory"))
+    valid = sum(r.valid for r in results)
+    ok = bool(results) and valid == len(results)
 
+    _say(ok, f"{valid} of {len(results)} rules are valid")
     if not results:
-        console.print("[yellow]No .yml rule files found.[/yellow]")
-        return 1
-
-    # Build Rich table
-    table = Table(title="Validation Results", show_lines=True)
-    table.add_column("Rule", style="cyan", no_wrap=True, max_width=60)
-    table.add_column("Valid", justify="center")
-    table.add_column("Errors", style="red")
-    table.add_column("Warnings", style="yellow")
-
-    failures = 0
+        _say_problems([f"No .yml rule files in {args.rules_dir}"])
     for r in results:
-        status = "[green]PASS[/green]" if r.valid else "[red]FAIL[/red]"
-        if not r.valid:
-            failures += 1
-        table.add_row(
-            Path(r.rule_path).name,
-            status,
-            Text("\n".join(r.errors) or "-"),
-            Text("\n".join(r.warnings) or "-"),
-        )
-
-    console.print(table)
-
-    total = len(results)
-    passed = total - failures
-    summary = (
-        f"[green]{passed}[/green] passed, "
-        f"[red]{failures}[/red] failed out of {total} rules"
-    )
-    console.print(Panel(summary, title="Summary", border_style="blue"))
-
-    return 1 if failures else 0
+        _say_problems([f"{Path(r.rule_path).name}: {error}" for error in r.errors])
+        if args.details:
+            _say_problems([f"{Path(r.rule_path).name}: note: {w}" for w in r.warnings])
+    return 0 if ok else 1
 
 
 # =========================================================================
@@ -146,85 +143,42 @@ def _save_queries(results: list[ConversionResult], out_dir: Path, target: str) -
 
 
 def cmd_convert(args: argparse.Namespace) -> int:
-    """Convert all Sigma rules in a directory to a target SIEM query language.
-
-    Args:
-        args: Parsed CLI arguments (expects ``rules_dir``, ``target``).
-
-    Returns:
-        Exit code — 0 if all conversions succeed, 1 otherwise.
-    """
+    """Convert all Sigma rules in a directory. Return 0 if every conversion worked."""
     from sigil.converter.sentinel import SentinelConverter
     from sigil.converter.splunk import SplunkConverter
     from sigil.validator.schema import validate_directory
 
-    rules_dir = _resolve_dir(args.rules_dir, "Rules directory")
-    target = args.target.lower()
-
-    converter: SplunkConverter | SentinelConverter
-    if target == "splunk":
-        converter = SplunkConverter()
-    elif target == "sentinel":
-        converter = SentinelConverter()
-    else:
-        err_console.print(f"[red]Error:[/red] Unsupported target: {target}")
-        return 1
-
-    checked = validate_directory(rules_dir)
-    if not checked:
-        console.print("[yellow]No .yml rule files found.[/yellow]")
-        return 1
+    converter = SplunkConverter() if args.target == "splunk" else SentinelConverter()
+    checked = validate_directory(_resolve_dir(args.rules_dir, "Rules directory"))
 
     results = []
     for check in checked:
         path = Path(check.rule_path)
-        if not check.rule:
-            results.append(ConversionResult(
-                rule_id="", rule_title=path.name, target=target, query="", errors=check.errors,
-            ))
-            continue
-
-        raw_yaml = path.read_text(encoding="utf-8")
-        result = converter.convert(raw_yaml, check.rule.id, check.rule.title)
-        results.append(result)
-
-    # Build Rich table
-    table = Table(title=f"Conversion Results ({converter.name})", show_lines=True)
-    table.add_column("Rule", style="cyan", max_width=50)
-    table.add_column("Status", justify="center")
-    table.add_column("Query / Error", overflow="fold")
-
-    errors = 0
-    for r in results:
-        if r.errors:
-            errors += 1
-            table.add_row(
-                r.rule_title,
-                "[red]FAIL[/red]",
-                Text("\n".join(r.errors)),
-            )
+        if check.rule:
+            raw_yaml = path.read_text(encoding="utf-8")
+            results.append(converter.convert(raw_yaml, check.rule.id, check.rule.title))
         else:
-            table.add_row(
-                r.rule_title,
-                "[green]OK[/green]",
-                Text(r.query),
-            )
+            results.append(ConversionResult(
+                rule_id="", rule_title=path.name, target=args.target, query="",
+                errors=check.errors,
+            ))
 
-    console.print(table)
+    if args.details:
+        for r in results:
+            if r.query:
+                console.print(Text(r.rule_title, style="bold"))
+                console.print(Text(r.query + "\n"), soft_wrap=True)  # so it can be copied
+
+    converted = sum(not r.errors for r in results)
+    ok = bool(results) and converted == len(results)
+    _say(ok, f"{converted} of {len(results)} rules converted to {converter.name}")
+    for r in results:
+        _say_problems([f"{r.rule_title}: {error}" for error in r.errors])
 
     if args.output:
-        saved = _save_queries(results, Path(args.output), target)
-        console.print(f"Saved {saved} queries to {args.output}")
-
-    succeeded = len(results) - errors
-    summary = (
-        f"[green]{succeeded}[/green] converted, "
-        f"[red]{errors}[/red] failed out of {len(results)} rules "
-        f"(target: {target})"
-    )
-    console.print(Panel(summary, title="Summary", border_style="blue"))
-
-    return 1 if errors else 0
+        saved = _save_queries(results, Path(args.output), args.target)
+        console.print(f"      Saved {saved} queries to {args.output}", soft_wrap=True)
+    return 0 if ok else 1
 
 
 # =========================================================================
@@ -235,61 +189,36 @@ def cmd_convert(args: argparse.Namespace) -> int:
 def cmd_test(args: argparse.Namespace) -> int:
     """Test all Sigma rules against sample log files.
 
-    Args:
-        args: Parsed CLI arguments (expects ``rules_dir``, ``logs_dir``).
-
     Returns:
-        Exit code — 0 if every rule was tested and gave the expected result, 1 otherwise.
+        Exit code: 0 if every rule was tested and gave the expected result, 1 otherwise.
     """
     from sigil.tester.engine import evaluate_ruleset
 
-    rules_dir = _resolve_dir(args.rules_dir, "Rules directory")
-    logs_dir = _resolve_dir(args.logs_dir, "Logs directory")
-
-    results, problems = evaluate_ruleset(rules_dir, logs_dir)
-
-    table = Table(title="Test Results", show_lines=True)
-    table.add_column("Rule ID", style="cyan", max_width=38)
-    table.add_column("Log File", max_width=40)
-    table.add_column("Expected", justify="center")
-    table.add_column("Actual", justify="center")
-    table.add_column("Verdict", justify="center")
-
-    verdict_styles = {
-        "true_positive": "[green]TP[/green]",
-        "true_negative": "[green]TN[/green]",
-        "false_positive": "[red]FP[/red]",
-        "false_negative": "[red]FN[/red]",
-    }
-
-    bad_verdicts = 0
-    for r in results:
-        verdict_display = verdict_styles.get(r.verdict.value, r.verdict.value)
-        if r.verdict.value in ("false_positive", "false_negative"):
-            bad_verdicts += 1
-        table.add_row(
-            r.rule_id[:36],
-            Path(r.log_file).name,
-            "match" if r.expected_match else "no match",
-            "match" if r.actual_match else "no match",
-            verdict_display,
-        )
-
-    if results:
-        console.print(table)
-
-    for problem in problems:
-        console.print(Text.assemble(("Problem: ", "bold red"), problem))
-
-    good = len(results) - bad_verdicts
-    summary = (
-        f"[green]{good}[/green] correct, "
-        f"[red]{bad_verdicts}[/red] mismatches out of {len(results)} tests, "
-        f"[red]{len(problems)}[/red] problems"
+    results, problems = evaluate_ruleset(
+        _resolve_dir(args.rules_dir, "Rules directory"),
+        _resolve_dir(args.logs_dir, "Logs directory"),
     )
-    console.print(Panel(summary, title="Summary", border_style="blue"))
+    wrong = [r for r in results if r.expected_match != r.actual_match]
 
-    return 1 if bad_verdicts or problems else 0
+    _say(
+        not wrong and not problems,
+        f"{len(results) - len(wrong)} of {len(results)} sample tests are correct",
+    )
+    _say_problems([f"{r.rule_title}: {Path(r.log_file).name} {_describe(r)}" for r in wrong])
+    _say_problems(problems)
+
+    if args.details and results:
+        table = Table()
+        table.add_column("Rule", style="cyan")
+        table.add_column("Sample log", overflow="fold")
+        table.add_column("Result")
+        last = ""
+        for r in results:
+            title = r.rule_title if r.rule_title != last else ""
+            table.add_row(title, Path(r.log_file).name, _describe(r))
+            last = r.rule_title
+        console.print(table)
+    return 1 if wrong or problems else 0
 
 
 # =========================================================================
@@ -298,68 +227,34 @@ def cmd_test(args: argparse.Namespace) -> int:
 
 
 def cmd_coverage(args: argparse.Namespace) -> int:
-    """Display MITRE ATT&CK coverage summary for a set of rules.
-
-    Args:
-        args: Parsed CLI arguments (expects ``rules_dir``).
-
-    Returns:
-        Exit code — always 0 (coverage is informational).
-    """
+    """Show which ATT&CK techniques have a rule. Always returns 0: a gap is no failure."""
     from sigil.attack.mapper import build_coverage
     from sigil.validator.schema import validate_directory
 
-    rules_dir = _resolve_dir(args.rules_dir, "Rules directory")
-    checked = validate_directory(rules_dir)
+    checked = validate_directory(_resolve_dir(args.rules_dir, "Rules directory"))
     rules = [check.rule for check in checked if check.rule]
     report = build_coverage(rules)
 
-    if invalid := len(checked) - len(rules):
-        console.print(
-            f"[yellow]Not counted: {invalid} invalid rules.[/yellow] "
-            "Run 'sigil validate' for details."
-        )
-
-    # Header panel
-    pct = report.coverage_percentage
-    colour = "green" if pct >= 50 else ("yellow" if pct >= 25 else "red")
-    header = (
-        f"Techniques covered: [{colour}]{report.total_techniques_covered}"
-        f"[/{colour}] / {report.total_techniques_in_matrix}  "
-        f"([{colour}]{pct:.1f}%[/{colour}])"
+    console.print(
+        f"      {report.total_techniques_covered} of the {report.total_techniques_in_matrix} "
+        "ATT&CK techniques that SIGIL lists have a rule", highlight=False,
     )
-    console.print(Panel(header, title="ATT&CK Coverage", border_style="blue"))
+    if invalid := len(checked) - len(rules):
+        _say_problems([f"Not counted: {invalid} invalid rules. See 'sigil validate'"])
 
-    # Per-tactic breakdown
-    if report.tactics:
-        table = Table(title="Coverage by Tactic", show_lines=True)
+    if args.details:
+        table = Table()
         table.add_column("Tactic", style="cyan")
-        table.add_column("Techniques", justify="right")
-        table.add_column("Rules", justify="right")
-
-        for tactic, coverages in sorted(report.tactics.items()):
-            technique_count = len(coverages)
-            rule_count = sum(c.rule_count for c in coverages)
-            table.add_row(tactic, str(technique_count), str(rule_count))
-
-        console.print(table)
-
-    # Gaps
-    if report.gaps:
-        gap_table = Table(title="Coverage Gaps", show_lines=True)
-        gap_table.add_column("Technique", style="red")
-        gap_table.add_column("Name", max_width=50)
-        gap_table.add_column("Tactic", style="yellow")
-
-        for gap in report.gaps[:20]:
-            gap_table.add_row(gap.technique_id, gap.technique_name, gap.tactic)
-
-        console.print(gap_table)
-        if len(report.gaps) > 20:
-            console.print(
-                f"[dim]... and {len(report.gaps) - 20} more gaps[/dim]"
+        table.add_column("With a rule", justify="right")
+        table.add_column("Without a rule yet")
+        for tactic, entries in report.tactics.items():
+            gaps = [e.technique_id for e in entries if not e.rule_count]
+            table.add_row(
+                tactic.replace("_", " ").capitalize(),
+                f"{len(entries) - len(gaps)} of {len(entries)}",
+                ", ".join(gaps),
             )
-
+        console.print(table)
     return 0
 
 
@@ -369,59 +264,24 @@ def cmd_coverage(args: argparse.Namespace) -> int:
 
 
 def cmd_pipeline(args: argparse.Namespace) -> int:
-    """Run the full Detection-as-Code pipeline.
+    """Validate, convert, test and show coverage. Return 0 if everything passed."""
+    if cmd_validate(args):
+        console.print("\nFix the rules first. Nothing was converted or tested.")
+        return 1
 
-    Executes validate -> convert -> test -> coverage in sequence.  Exits
-    non-zero if any stage reports failures.
+    failed = cmd_convert(args) + cmd_test(args)
+    cmd_coverage(args)
 
-    Args:
-        args: Parsed CLI arguments
-            (expects ``rules_dir``, ``target``, ``logs_dir``).
-
-    Returns:
-        Exit code — 0 if every stage passes, 1 otherwise.
-    """
-    exit_code = 0
-
-    console.rule("[bold blue]Stage 1: Validate[/bold blue]")
-    rc = cmd_validate(args)
-    if rc != 0:
-        exit_code = 1
-
-    console.rule("[bold blue]Stage 2: Convert[/bold blue]")
-    rc = cmd_convert(args)
-    if rc != 0:
-        exit_code = 1
-
-    console.rule("[bold blue]Stage 3: Test[/bold blue]")
-    rc = cmd_test(args)
-    if rc != 0:
-        exit_code = 1
-
-    console.rule("[bold blue]Stage 4: Coverage[/bold blue]")
-    rc = cmd_coverage(args)
-    if rc != 0:
-        exit_code = 1
-
-    # Final summary
-    if exit_code == 0:
-        console.print(
-            Panel(
-                "[green]All pipeline stages completed successfully.[/green]",
-                title="Pipeline Result",
-                border_style="green",
-            )
-        )
-    else:
-        console.print(
-            Panel(
-                "[red]One or more pipeline stages reported failures.[/red]",
-                title="Pipeline Result",
-                border_style="red",
-            )
-        )
-
-    return exit_code
+    if failed:
+        console.print("\n[bold red]The pipeline failed.[/bold red] See the lines after FAIL.")
+        return 1
+    console.print(
+        f"\n[green]Everything passed.[/green] This checked the rules on this computer. "
+        f"The queries have not been run in {args.target.capitalize()}."
+    )
+    if not args.details:
+        console.print("Add --details to see each query, test and technique.")
+    return 0
 
 
 # =========================================================================
@@ -470,6 +330,10 @@ def cmd_dashboard(args: argparse.Namespace) -> int:
 # =========================================================================
 
 
+def _add_details(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--details", action="store_true", help="Show everything, not a summary")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level argument parser with all subcommands.
 
@@ -494,6 +358,7 @@ def build_parser() -> argparse.ArgumentParser:
         "rules_dir",
         help="Directory containing Sigma YAML rule files",
     )
+    _add_details(p_validate)
     p_validate.set_defaults(func=cmd_validate)
 
     # -- convert ---------------------------------------------------------
@@ -518,7 +383,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Also save each full query to a file in this directory",
     )
-    p_convert.set_defaults(func=cmd_convert)
+    p_convert.set_defaults(func=cmd_convert, details=True)
 
     # -- test ------------------------------------------------------------
     p_test = subparsers.add_parser(
@@ -536,6 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Directory containing sample log JSON files",
     )
+    _add_details(p_test)
     p_test.set_defaults(func=cmd_test)
 
     # -- coverage --------------------------------------------------------
@@ -547,6 +413,7 @@ def build_parser() -> argparse.ArgumentParser:
         "rules_dir",
         help="Directory containing Sigma YAML rule files",
     )
+    _add_details(p_coverage)
     p_coverage.set_defaults(func=cmd_coverage)
 
     # -- pipeline --------------------------------------------------------
@@ -572,6 +439,7 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Directory containing sample log JSON files",
     )
+    _add_details(p_pipeline)
     p_pipeline.set_defaults(func=cmd_pipeline, output=None)
 
     # -- dashboard -------------------------------------------------------

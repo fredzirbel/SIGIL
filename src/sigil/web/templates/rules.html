@@ -1,12 +1,34 @@
 {% extends "base.html" %}
 
-{% block title %}SIGIL Detection Rules{% endblock %}
+{% block title %}SIGIL - Rules{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <h1>Detection Rules</h1>
-    <p>What each rule detects, how severe it is, and the ATT&amp;CK techniques it maps to</p>
-</div>
+<h1>Detection rules</h1>
+<p class="lead">Each rule describes something suspicious in a log. Open one to see an event, what the rule makes of it, and why.</p>
 
-{% include "_rules_table.html" %}
+{% if problems %}
+<section class="card">
+    <h2>Sample logs with a problem</h2>
+    {% for problem in problems %}<p class="error">{{ problem }}</p>{% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+    {% if rules %}
+    <ul class="rules">
+        {% for rule, status, text in rules %}
+        <li>
+            <div>
+                <h2>{% if rule.valid %}<a href="/rules/{{ rule.id }}">{{ rule.title }}</a>{% else %}{{ rule.title }}{% endif %}</h2>
+                <p>{{ rule.description }}</p>
+                {% for error in rule.errors %}<p class="error">{{ error }}</p>{% endfor %}
+            </div>
+            <p class="state"><span class="v {{ status }}">{{ text }}</span>{% if rule.level %}<span class="note">{{ rule.level | capitalize }} severity</span>{% endif %}</p>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p>There are no rules yet. Add a .yml file to the rules folder and reload this page.</p>
+    {% endif %}
+</section>
 {% endblock %}

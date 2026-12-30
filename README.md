@@ -2,7 +2,7 @@
 
 # SIGIL
 
-**Detection-as-Code framework for writing, testing, and deploying Sigma detection rules.**
+**Detection-as-Code framework for writing, testing, and converting Sigma detection rules.**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776AB?logo=python&logoColor=white)](https://python.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -12,18 +12,27 @@
 
 ---
 
-SIGIL is a complete Detection-as-Code pipeline for Sigma rules. It validates rule syntax against the Sigma specification, converts rules to Splunk SPL and Microsoft Sentinel KQL, tests them against sample log data with TP/FP/TN/FN verdicts, maps coverage to the MITRE ATT&CK Enterprise matrix, and visualizes gaps through an interactive web dashboard.
+SIGIL is a complete Detection-as-Code pipeline for Sigma rules. It validates rule syntax against the Sigma specification, converts rules to Splunk SPL and Microsoft Sentinel KQL, tests them against sample log data with TP/FP/TN/FN verdicts, maps coverage to MITRE ATT&CK techniques, and explains each rule in a web dashboard.
 
 ## Features
 
 - **Schema Validation**: validates required fields, UUID format, ATT&CK tag syntax, detection structure, and severity/status enums against the Sigma specification
 - **SIEM Conversion**: converts Sigma rules to Splunk SPL and Microsoft Sentinel KQL via pySigma backends with pipeline transforms
 - **Rule Testing**: checks rules against sample log files, giving true positive, false positive, true negative and false negative verdicts. A rule without a sample that it should find, or a file that can't be read, fails the run
-- **ATT&CK Coverage Mapping**: extracts technique tags from rules and cross-references a 100+ technique Enterprise matrix to identify detection gaps
-- **Web Dashboard**: FastAPI-powered dark-themed heatmap showing per-tactic coverage with color-coded cells and rule validation status
+- **ATT&CK Coverage Mapping**: extracts technique tags from rules and compares them with a list of 105 techniques to show which have a rule
+- **Web Dashboard**: a page for each rule with a sample event, the answer, the reason, and the Splunk and Sentinel queries, plus ATT&CK coverage by tactic
 - **Full Pipeline**: single CLI command chains validate, convert, test, and coverage stages with pass/fail exit codes for CI/CD
 - **8 Sample Rules** spanning Windows process creation, registry, network, Linux process creation, and AWS CloudTrail
 - **CI/CD Ready**: GitHub Actions workflow runs linting and tests on every push
+
+## How a Rule Works
+
+1. A program starts on a computer, and Windows writes an event with fields such as `Image` (the program) and `CommandLine`.
+2. A [Sigma](https://sigmahq.io) rule says which values in those fields are suspicious.
+3. SIGIL tests the rule on sample events: does it find the attack, and does it ignore harmless events?
+4. SIGIL translates the rule into a query for Splunk or Microsoft Sentinel.
+
+Run `sigil dashboard` and open a rule to go through these steps with a real example. The tests run on your computer. Only a [run in a real workspace](sentinel-lab/README.md) shows what a query finds there.
 
 ## Quick Start
 
@@ -74,7 +83,7 @@ docker build -t sigil .
 docker run -p 127.0.0.1:8000:8000 sigil
 ```
 
-Open **http://localhost:8000** to view the ATT&CK coverage heatmap.
+Open **http://localhost:8000** to see the rules.
 
 ### Docker Compose
 
@@ -93,16 +102,18 @@ docker compose up --build
 | `sigil pipeline <rules_dir> -t <target> -l <logs_dir>` | Run the full pipeline end-to-end |
 | `sigil dashboard [--host HOST] [--port PORT]` | Launch the FastAPI web dashboard |
 
+Commands print a short summary and list every problem. Add `--details` to see all tests, queries and techniques. `sigil convert` always shows the queries.
+
 ## Pipeline Stages
 
-The `sigil pipeline` command executes four stages sequentially. Each stage produces a Rich-formatted table in the terminal and returns a pass/fail exit code.
+The `sigil pipeline` command runs four stages. It stops if a rule is invalid, and its exit code is 0 only if everything passed.
 
 | Stage | What It Does |
 |-------|-------------|
 | **Validate** | Parses every `.yml` file, checks required fields (`title`, `id`, `logsource`, `detection`, `level`, `status`), validates UUID format, status/level enums, ATT&CK tag syntax, and the condition and modifiers of the detection |
 | **Convert** | Feeds each rule through the pySigma backend for the target SIEM, producing native queries (SPL or KQL) with field mapping pipelines |
 | **Test** | Matches rules against sample log JSON files by log source, evaluates detection conditions, and classifies results as TP/FP/TN/FN. Every rule needs at least one sample that it should find |
-| **Coverage** | Extracts `attack.tXXXX` tags, maps them to a 100+ technique Enterprise matrix, and reports per-tactic coverage with gap identification |
+| **Coverage** | Extracts `attack.tXXXX` tags, and shows how many of the 105 listed techniques have a rule. A technique without a rule is no failure |
 
 ### Adding a sample log
 
@@ -140,14 +151,7 @@ SIGIL ships with 8 detection rules covering Windows, Linux, and AWS cloud enviro
 
 ## ATT&CK Coverage
 
-The web dashboard renders a full-width heatmap across all 14 Enterprise tactics:
-
-- **Green cells**: technique is covered by one or more Sigma rules
-- **Red cells**: detection gap, no rules map to this technique
-- **Per-tactic summary** row shows covered/total counts
-- **Coverage percentage** displayed in the header stats
-
-Access the heatmap at `http://localhost:8000` after running `sigil dashboard`.
+The Coverage page at `http://localhost:8000/coverage` groups the techniques by tactic and links each covered one to its rules. The list is a selection of 105 techniques, not all of ATT&CK, so the count says nothing about how well a rule detects a technique.
 
 JSON coverage data is available at `GET /api/coverage` and rule metadata at `GET /api/rules`.
 
@@ -175,12 +179,12 @@ JSON coverage data is available at `GET /api/coverage` and rule metadata at `GET
                                         │
                    ┌────────────────────▼────────────────────┐
                    │        ATT&CK Coverage Mapper           │
-                   │  (100+ technique Enterprise matrix)     │
+                   │  (105 techniques from Enterprise)       │
                    └────────────────────┬────────────────────┘
                                         │
                    ┌────────────────────▼────────────────────┐
                    │        FastAPI Web Dashboard            │
-                   │  (Jinja2 heatmap + JSON API endpoints)  │
+                   │  (Jinja2 pages + JSON API endpoints)    │
                    └─────────────────────────────────────────┘
 ```
 
@@ -188,8 +192,9 @@ JSON coverage data is available at `GET /api/coverage` and rule metadata at `GET
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/` | Dashboard with ATT&CK coverage heatmap |
-| `GET` | `/rules` | Rules listing page |
+| `GET` | `/` | List of rules with their test results |
+| `GET` | `/rules/{id}` | One rule, explained with sample events |
+| `GET` | `/coverage` | ATT&CK coverage by tactic |
 | `GET` | `/api/coverage` | JSON coverage data (per-tactic breakdowns, gaps) |
 | `GET` | `/api/rules` | JSON rule list with validation status and ATT&CK tags |
 
@@ -198,8 +203,8 @@ JSON coverage data is available at `GET /api/coverage` and rule metadata at `GET
 - **Backend:** Python 3.11, FastAPI, Uvicorn
 - **Rule Parsing:** PyYAML, pySigma, pydantic
 - **SIEM Backends:** pysigma-backend-splunk, pysigma-backend-kusto, pysigma-pipeline-sysmon
-- **Frontend:** Jinja2 templates, vanilla CSS (dark theme)
-- **CLI Output:** Rich tables and panels
+- **Frontend:** Jinja2 templates, vanilla CSS (light and dark)
+- **CLI Output:** Rich
 - **CI/CD:** GitHub Actions (lint + test)
 - **Container:** Docker, Docker Compose
 

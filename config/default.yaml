@@ -1,7 +1,8 @@
 # SIGIL settings. Override them in config/local.yaml, which Git ignores.
 
-# The rules that the dashboard shows. The commands take the folder as an argument.
+# What the dashboard shows. The commands take these folders as arguments.
 rules_dir: "rules"
+sample_logs_dir: "sample_logs"
 
 dashboard:
   host: "127.0.0.1"  # only this computer can open the dashboard

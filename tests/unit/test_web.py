@@ -1,5 +1,6 @@
 """Tests for the web dashboard."""
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,20 +17,64 @@ def _use_rules(monkeypatch, folder: Path) -> None:
     monkeypatch.setattr("sigil.web.router.get_rules_dir", lambda: folder)
 
 
-def test_dashboard_shows_the_heatmap() -> None:
-    response = client.get("/")
+def test_first_page_lists_rules_with_their_tests() -> None:
+    page = client.get("/").text
+
+    assert "AWS Root Account Console Login" in page
+    assert "2 of 2 tests pass" in page
+    assert client.get("/rules", follow_redirects=False).headers["location"] == "/"
+
+
+@pytest.mark.parametrize("rule", client.get("/api/rules").json()["rules"], ids=lambda r: r["title"])
+def test_every_rule_has_a_lesson(rule: dict) -> None:
+    response = client.get(f"/rules/{rule['id']}")
 
     assert response.status_code == 200
-    assert "heatmap-table" in response.text
-    assert "Mimikatz Credential Dumping Execution" in response.text
+    page = response.text
+    assert page.index("Would the rule find this event?") < page.index("Yes, the rule finds it")
+    assert page.index("And this one?") < page.index("No, the rule ignores it")
+    assert "A true positive" in page and "A true negative" in page
+    assert "_Im_" in page or "AWSCloudTrail" in page
 
 
-def test_rules_page_lists_rules_without_the_heatmap() -> None:
-    response = client.get("/rules")
+def test_a_lesson_shows_why_an_event_is_ignored() -> None:
+    page = client.get("/rules/3b6ab547-1503-4a73-a9af-32c7aa2b473a").text
 
-    assert response.status_code == 200
-    assert "AWS Root Account Console Login" in response.text
-    assert "heatmap-table" not in response.text
+    assert '<dt class="checked">CommandLine</dt>' in page
+    assert "<dt>User</dt>" in page
+    assert "<code>selection_commands</code> <span>does not match</span>" in page
+
+
+def test_a_rule_without_samples_says_so(monkeypatch, tmp_path: Path) -> None:
+    # "sigil.web.app" is also the name of the app object, so take the module itself.
+    monkeypatch.setattr(sys.modules["sigil.web.app"], "get_logs_dir", lambda: tmp_path)
+
+    assert "Not tested" in client.get("/").text
+    page = client.get("/rules/3b6ab547-1503-4a73-a9af-32c7aa2b473a").text
+    assert "it has not been tested" in page
+
+
+def test_text_from_files_cannot_add_html(monkeypatch, tmp_path: Path) -> None:
+    text = (FIXTURES / "valid_rule.yml").read_text(encoding="utf-8")
+    (tmp_path / "rule.yml").write_text(text.replace("A valid test rule", "<script>x</script>"))
+    _use_rules(monkeypatch, tmp_path)
+    for url in ("/", "/rules/12345678-1234-1234-1234-123456789abc"):
+        assert "<script>x" not in client.get(url).text
+
+
+def test_coverage_links_techniques_to_rules() -> None:
+    page = client.get("/coverage").text
+
+    assert "8 of the 105 techniques" in page
+    assert '<a href="/rules/a642964e-bead-4bed-8910-1bb4f31903f4">' in page
+
+
+def test_unknown_pages_explain_themselves() -> None:
+    response = client.get("/rules/nothing")
+
+    assert response.status_code == 404
+    assert "no valid rule with this id" in response.text
+    assert client.get("/api/nothing").json() == {"detail": "Not Found"}
 
 
 def test_api_endpoints_answer() -> None:
@@ -42,14 +87,14 @@ def test_invalid_rules_are_shown_but_cover_nothing(monkeypatch) -> None:
 
     rules = client.get("/api/rules").json()["rules"]
     assert len(rules) == len(list(FIXTURES.glob("*.yml")))
-    assert "Missing required field: &#39;title&#39;" in client.get("/rules").text
+    assert "Missing required field: &#39;title&#39;" in client.get("/").text
 
     covered = {i for tactic in client.get("/api/coverage").json()["tactics"].values()
                for technique in tactic for i in technique["rule_ids"]}
     assert covered == {rule["id"] for rule in rules if rule["valid"]}
 
 
-@pytest.mark.parametrize("url", ["/", "/rules", "/api/rules", "/api/coverage"])
+@pytest.mark.parametrize("url", ["/", "/coverage", "/api/rules", "/api/coverage"])
 def test_a_missing_folder_is_an_error_everywhere(monkeypatch, tmp_path: Path, url: str) -> None:
     _use_rules(monkeypatch, tmp_path / "missing")
     response = client.get(url)
@@ -59,7 +104,7 @@ def test_a_missing_folder_is_an_error_everywhere(monkeypatch, tmp_path: Path, ur
     assert str(tmp_path) not in response.text
 
 
-@pytest.mark.parametrize("url", ["/", "/rules", "/api/rules", "/api/coverage"])
+@pytest.mark.parametrize("url", ["/", "/coverage", "/api/rules", "/api/coverage"])
 def test_each_request_reads_a_rule_once(monkeypatch, url: str) -> None:
     read = []
     load = yaml.safe_load

@@ -53,6 +53,7 @@ def evaluate_rule(
         results.append(
             TestResult(
                 rule_id=rule.id,
+                rule_title=rule.title,
                 log_file=log.file_path,
                 expected_match=expected_match,
                 actual_match=actual_match,
