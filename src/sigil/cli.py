@@ -101,8 +101,8 @@ def cmd_validate(args: argparse.Namespace) -> int:
         table.add_row(
             Path(r.rule_path).name,
             status,
-            "\n".join(r.errors) if r.errors else "-",
-            "\n".join(r.warnings) if r.warnings else "-",
+            Text("\n".join(r.errors) or "-"),
+            Text("\n".join(r.warnings) or "-"),
         )
 
     console.print(table)
@@ -132,15 +132,17 @@ def _save_queries(results: list[ConversionResult], out_dir: Path, target: str) -
         Number of files written.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    saved = 0
+    names: set[str] = set()
     for result in results:
         if result.errors:
             continue
         name = re.sub(r"[^a-z0-9]+", "_", result.rule_title.lower()).strip("_")
+        if not name or name in names:  # "Test - Case" and "Test Case" give the same name
+            name = f"{name}_{result.rule_id}".strip("_")
+        names.add(name)
         path = out_dir / f"{name}{_QUERY_SUFFIX[target]}"
         path.write_text(result.query + "\n", encoding="utf-8")
-        saved += 1
-    return saved
+    return len(names)
 
 
 def cmd_convert(args: argparse.Namespace) -> int:
@@ -154,7 +156,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
     """
     from sigil.converter.sentinel import SentinelConverter
     from sigil.converter.splunk import SplunkConverter
-    from sigil.validator.schema import parse_rule_file
+    from sigil.validator.schema import parse_rule_file, validate_directory
 
     rules_dir = _resolve_dir(args.rules_dir, "Rules directory")
     target = args.target.lower()
@@ -168,26 +170,24 @@ def cmd_convert(args: argparse.Namespace) -> int:
         err_console.print(f"[red]Error:[/red] Unsupported target: {target}")
         return 1
 
-    rule_paths = sorted(rules_dir.rglob("*.yml"))
-    if not rule_paths:
+    checked = validate_directory(rules_dir)
+    if not checked:
         console.print("[yellow]No .yml rule files found.[/yellow]")
         return 1
 
     results = []
-    for path in rule_paths:
-        try:
-            rule = parse_rule_file(path)
-        except (ValueError, KeyError) as exc:
-            err_console.print(f"[yellow]Skipping {path.name}:[/yellow] {exc}")
+    for check in checked:
+        path = Path(check.rule_path)
+        if not check.valid:
+            results.append(ConversionResult(
+                rule_id="", rule_title=path.name, target=target, query="", errors=check.errors,
+            ))
             continue
 
+        rule = parse_rule_file(path)
         raw_yaml = path.read_text(encoding="utf-8")
         result = converter.convert(raw_yaml, rule.id, rule.title)
         results.append(result)
-
-    if not results:
-        console.print("[yellow]No rules could be parsed for conversion.[/yellow]")
-        return 1
 
     # Build Rich table
     table = Table(title=f"Conversion Results ({converter.name})", show_lines=True)
@@ -202,7 +202,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
             table.add_row(
                 r.rule_title,
                 "[red]FAIL[/red]",
-                "\n".join(r.errors),
+                Text("\n".join(r.errors)),
             )
         else:
             table.add_row(
@@ -240,18 +240,14 @@ def cmd_test(args: argparse.Namespace) -> int:
         args: Parsed CLI arguments (expects ``rules_dir``, ``logs_dir``).
 
     Returns:
-        Exit code — 0 if no false negatives / false positives, 1 otherwise.
+        Exit code — 0 if every rule was tested and gave the expected result, 1 otherwise.
     """
     from sigil.tester.engine import evaluate_ruleset
 
     rules_dir = _resolve_dir(args.rules_dir, "Rules directory")
     logs_dir = _resolve_dir(args.logs_dir, "Logs directory")
 
-    results = evaluate_ruleset(rules_dir, logs_dir)
-
-    if not results:
-        console.print("[yellow]No test results produced.[/yellow]")
-        return 0
+    results, problems = evaluate_ruleset(rules_dir, logs_dir)
 
     table = Table(title="Test Results", show_lines=True)
     table.add_column("Rule ID", style="cyan", max_width=38)
@@ -280,16 +276,21 @@ def cmd_test(args: argparse.Namespace) -> int:
             verdict_display,
         )
 
-    console.print(table)
+    if results:
+        console.print(table)
+
+    for problem in problems:
+        console.print(Text.assemble(("Problem: ", "bold red"), problem))
 
     good = len(results) - bad_verdicts
     summary = (
         f"[green]{good}[/green] correct, "
-        f"[red]{bad_verdicts}[/red] mismatches out of {len(results)} tests"
+        f"[red]{bad_verdicts}[/red] mismatches out of {len(results)} tests, "
+        f"[red]{len(problems)}[/red] problems"
     )
     console.print(Panel(summary, title="Summary", border_style="blue"))
 
-    return 1 if bad_verdicts else 0
+    return 1 if bad_verdicts or problems else 0
 
 
 # =========================================================================

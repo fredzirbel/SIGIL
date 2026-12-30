@@ -120,8 +120,9 @@ class TestBulkTesting:
 
     def test_evaluate_ruleset_produces_results(self) -> None:
         """Running all rules against all logs should produce test results."""
-        results = evaluate_ruleset(RULES_DIR, SAMPLE_LOGS_DIR)
+        results, problems = evaluate_ruleset(RULES_DIR, SAMPLE_LOGS_DIR)
 
+        assert problems == []
         assert len(results) > 0
 
         # Should have at least some true positives from our matching logs
@@ -130,7 +131,7 @@ class TestBulkTesting:
 
     def test_no_false_negatives_for_matched_rules(self) -> None:
         """Rules should not produce false negatives for their matched logs."""
-        results = evaluate_ruleset(RULES_DIR, SAMPLE_LOGS_DIR)
+        results, _ = evaluate_ruleset(RULES_DIR, SAMPLE_LOGS_DIR)
 
         fn_count = sum(1 for r in results if r.verdict == TestVerdict.FALSE_NEGATIVE)
         assert fn_count == 0, (

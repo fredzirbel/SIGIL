@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-from sigil.validator.schema import parse_rule_file, validate_rule_file
+import pytest
+
+from sigil.validator.schema import parse_rule_file, validate_directory, validate_rule_file
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "sample_rules"
 
@@ -70,3 +72,41 @@ class TestParseRuleFile:
         rule = parse_rule_file(FIXTURES / "valid_rule.yml")
         assert "selection" in rule.detection
         assert "condition" in rule.detection
+
+
+def _write(path: Path, old: str = "", new: str = "") -> Path:
+    path.write_text(
+        (FIXTURES / "valid_rule.yml").read_text(encoding="utf-8").replace(old, new),
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("condition: selection", "condition: all of typo*", "typo*"),
+        ("condition: selection", "condition: [selection, selection]", "Join several"),
+        ("|contains", "|bogus", "bogus"),
+        ("level: medium", "level: MEDIUM", "MEDIUM"),
+        ("title: Test Rule - Valid", "title: 5", "title"),
+        ("title: Test Rule", "title: [", "YAML"),
+    ],
+)
+def test_mistakes_are_reported(tmp_path: Path, old: str, new: str, message: str) -> None:
+    result = validate_rule_file(_write(tmp_path / "rule.yml", old, new))
+    assert result.valid is False
+    assert message in result.errors[0]
+
+
+def test_text_is_read_as_utf8(tmp_path: Path) -> None:
+    path = _write(tmp_path / "rule.yml", "Test Rule - Valid", "Zażółć 検知")
+    assert parse_rule_file(path).title == "Zażółć 検知"
+
+
+def test_two_rules_with_one_id_fail(tmp_path: Path) -> None:
+    _write(tmp_path / "a.yml")
+    _write(tmp_path / "b.yml")
+    first, second = validate_directory(tmp_path)
+    assert first.valid
+    assert second.errors == ["Same 'id' as a.yml"]

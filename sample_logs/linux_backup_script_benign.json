@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "A scheduled backup script runs in bash - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "linux"
+        }
+    },
+    "events": [
+        {
+            "Image": "/bin/bash",
+            "CommandLine": "bash -c \"/usr/local/bin/backup.sh --target /srv/backup\"",
+            "ParentImage": "/usr/sbin/cron",
+            "User": "root"
+        }
+    ]
+}

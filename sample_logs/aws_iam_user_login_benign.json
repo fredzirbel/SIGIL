@@ -1,0 +1,24 @@
+{
+    "metadata": {
+        "description": "A normal IAM user signs in to the AWS console - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "product": "aws",
+            "service": "cloudtrail"
+        }
+    },
+    "events": [
+        {
+            "eventName": "ConsoleLogin",
+            "userIdentity": {
+                "type": "IAMUser",
+                "arn": "arn:aws:iam::123456789012:user/jsmith"
+            },
+            "responseElements": {
+                "ConsoleLogin": "Success"
+            },
+            "sourceIPAddress": "203.0.113.50",
+            "eventTime": "2025-01-15T09:00:00Z"
+        }
+    ]
+}

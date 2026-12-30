@@ -160,9 +160,12 @@ def main() -> None:
 
     run = f"sigil-{uuid.uuid4().hex[:6]}"
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    logs, problems = load_sample_logs(Path("sample_logs"))
+    if problems:
+        sys.exit("\n".join(problems))
     samples: dict[str, SampleLog] = {}
     rows: dict[str, list[dict]] = {}
-    for number, log in enumerate(load_sample_logs(Path("sample_logs"))):
+    for number, log in enumerate(logs):
         marker = f"{run}-{number:02}"
         samples[marker] = log
         for event in log.events:

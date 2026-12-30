@@ -53,36 +53,48 @@ def load_sample_log(path: Path) -> SampleLog:
     Raises:
         ValueError: If the file format is invalid.
     """
-    with open(path) as f:
-        data = json.load(f)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:  # broken JSON, or text that is not UTF-8
+        raise ValueError(f"{path.name}: can't be read as JSON: {exc}") from exc
 
-    if not isinstance(data, dict):
-        raise ValueError(f"Sample log must be a JSON object: {path}")
+    if not isinstance(data, dict) or not isinstance(data.get("metadata"), dict):
+        raise ValueError(f"{path.name}: must be a JSON object with 'metadata' and 'events'")
 
-    metadata = data.get("metadata", {})
+    metadata = data["metadata"]
+    events = data.get("events")
+    if not isinstance(events, list) or not events or not all(isinstance(e, dict) for e in events):
+        raise ValueError(f"{path.name}: 'events' must be a list with at least one event")
+    if not isinstance(metadata.get("log_source"), dict) or not metadata["log_source"]:
+        raise ValueError(f"{path.name}: 'metadata' needs a 'log_source', such as a category")
+    if not isinstance(metadata.get("should_match_rules", []), list):
+        raise ValueError(f"{path.name}: 'should_match_rules' must be a list of rule ids")
 
     return SampleLog(
         file_path=str(path),
         description=metadata.get("description", ""),
         should_match_rules=metadata.get("should_match_rules", []),
-        log_source=metadata.get("log_source", {}),
-        events=data.get("events", []),
+        log_source=metadata["log_source"],
+        events=events,
     )
 
 
-def load_sample_logs(directory: Path) -> list[SampleLog]:
+def load_sample_logs(directory: Path) -> tuple[list[SampleLog], list[str]]:
     """Load all sample log JSON files from a directory tree.
 
     Args:
         directory: Root directory containing .json log files.
 
     Returns:
-        List of parsed SampleLog objects.
+        The sample logs, and a message for each file that could not be used.
     """
     logs: list[SampleLog] = []
+    problems: list[str] = []
     for path in sorted(directory.rglob("*.json")):
         try:
             logs.append(load_sample_log(path))
-        except (json.JSONDecodeError, ValueError):
-            continue  # Skip malformed files
-    return logs
+        except ValueError as exc:
+            problems.append(str(exc))
+    if not logs and not problems:
+        problems.append(f"No .json sample logs in {directory}")
+    return logs, problems
