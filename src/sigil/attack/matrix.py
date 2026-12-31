@@ -1,15 +1,17 @@
 """Static MITRE ATT&CK Enterprise matrix data.
 
-Regenerate from mitreattack-python if needed -- this avoids the heavy
-STIX2 runtime dependency.
+The names, IDs and tactics match the ATT&CK version in ``ATTACK_VERSION``. To
+update them, compare this list with the newest Enterprise file from
+https://github.com/mitre-attack/attack-stix-data: MITRE renames techniques, moves
+them between tactics and replaces their IDs.
 
-Contains the 14 Enterprise tactics and a representative subset of ~100
-techniques mapped to their parent tactics.  Every technique referenced
-by the bundled sample Sigma rules is included so that coverage analysis
-works out of the box.
+Contains all Enterprise tactics and a selection of about 100 techniques, with
+every technique that the bundled rules use.
 """
 
 from __future__ import annotations
+
+ATTACK_VERSION = "20.2"
 
 # ---------------------------------------------------------------------------
 # Tactics (ordered per the ATT&CK matrix left-to-right)
@@ -22,7 +24,8 @@ TACTICS: list[str] = [
     "execution",
     "persistence",
     "privilege_escalation",
-    "defense_evasion",
+    "stealth",
+    "defense_impairment",
     "credential_access",
     "discovery",
     "lateral_movement",
@@ -105,14 +108,14 @@ ENTERPRISE_MATRIX: dict[str, dict] = {
     "T1078": {
         "name": "Valid Accounts",
         "tactics": [
-            "initial_access", "defense_evasion",
+            "initial_access", "stealth",
             "persistence", "privilege_escalation",
         ],
     },
     "T1078.003": {
         "name": "Local Accounts",
         "tactics": [
-            "initial_access", "defense_evasion",
+            "initial_access", "stealth",
             "persistence", "privilege_escalation",
         ],
     },
@@ -120,7 +123,7 @@ ENTERPRISE_MATRIX: dict[str, dict] = {
     "T1078.004": {
         "name": "Cloud Accounts",
         "tactics": [
-            "initial_access", "defense_evasion",
+            "initial_access", "stealth",
             "persistence", "privilege_escalation",
         ],
     },
@@ -224,72 +227,71 @@ ENTERPRISE_MATRIX: dict[str, dict] = {
         "name": "Event Triggered Execution",
         "tactics": ["persistence", "privilege_escalation"],
     },
-    "T1574": {
-        "name": "Hijack Execution Flow",
-        "tactics": ["persistence", "privilege_escalation", "defense_evasion"],
-    },
+
     # ── Privilege Escalation ───────────────────────────────────────────
     "T1548": {
         "name": "Abuse Elevation Control Mechanism",
-        "tactics": ["privilege_escalation", "defense_evasion"],
+        "tactics": ["privilege_escalation"],
     },
     "T1548.002": {
         "name": "Bypass User Account Control",
-        "tactics": ["privilege_escalation", "defense_evasion"],
+        "tactics": ["privilege_escalation"],
     },
     "T1134": {
         "name": "Access Token Manipulation",
-        "tactics": ["privilege_escalation", "defense_evasion"],
+        "tactics": ["privilege_escalation", "stealth"],
     },
     "T1068": {
         "name": "Exploitation for Privilege Escalation",
         "tactics": ["privilege_escalation"],
     },
 
-    # ── Defense Evasion ────────────────────────────────────────────────
+    # ── Stealth ────────────────────────────────────────────────────────
+    "T1574": {
+        "name": "Hijack Execution Flow",
+        "tactics": ["execution", "stealth"],
+    },
     "T1140": {
         "name": "Deobfuscate/Decode Files or Information",
-        "tactics": ["defense_evasion"],
+        "tactics": ["stealth"],
     },
     "T1070": {
         "name": "Indicator Removal",
-        "tactics": ["defense_evasion"],
-    },
-    "T1070.001": {
-        "name": "Clear Windows Event Logs",
-        "tactics": ["defense_evasion"],
+        "tactics": ["stealth"],
     },
     "T1036": {
         "name": "Masquerading",
-        "tactics": ["defense_evasion"],
+        "tactics": ["stealth"],
     },
     "T1027": {
         "name": "Obfuscated Files or Information",
-        "tactics": ["defense_evasion"],
-    },
-    "T1562": {
-        "name": "Impair Defenses",
-        "tactics": ["defense_evasion"],
-    },
-    "T1562.001": {
-        "name": "Disable or Modify Tools",
-        "tactics": ["defense_evasion"],
+        "tactics": ["stealth"],
     },
     "T1055": {
         "name": "Process Injection",
-        "tactics": ["defense_evasion", "privilege_escalation"],
+        "tactics": ["stealth", "privilege_escalation"],
     },
     "T1218": {
         "name": "System Binary Proxy Execution",
-        "tactics": ["defense_evasion"],
+        "tactics": ["stealth"],
     },
     "T1218.011": {
         "name": "Rundll32",
-        "tactics": ["defense_evasion"],
+        "tactics": ["stealth"],
+    },
+
+    # ── Defense Impairment ─────────────────────────────────────────────
+    "T1685": {
+        "name": "Disable or Modify Tools",
+        "tactics": ["defense_impairment"],
+    },
+    "T1685.005": {
+        "name": "Clear Windows Event Logs",
+        "tactics": ["defense_impairment"],
     },
     "T1112": {
         "name": "Modify Registry",
-        "tactics": ["defense_evasion"],
+        "tactics": ["persistence", "defense_impairment"],
     },
 
     # ── Credential Access ──────────────────────────────────────────────
@@ -453,7 +455,7 @@ ENTERPRISE_MATRIX: dict[str, dict] = {
         "tactics": ["command_and_control"],
     },
     "T1219": {
-        "name": "Remote Access Software",
+        "name": "Remote Access Tools",
         "tactics": ["command_and_control"],
     },
 

@@ -65,7 +65,7 @@ def test_text_from_files_cannot_add_html(monkeypatch, tmp_path: Path) -> None:
 def test_coverage_links_techniques_to_rules() -> None:
     page = client.get("/coverage").text
 
-    assert "8 of the 105 techniques" in page
+    assert "8 of the 104 techniques" in page
     assert '<a href="/rules/a642964e-bead-4bed-8910-1bb4f31903f4">' in page
 
 
@@ -80,6 +80,11 @@ def test_unknown_pages_explain_themselves() -> None:
 def test_api_endpoints_answer() -> None:
     assert client.get("/api/coverage").json()["total_techniques_covered"] > 0
     assert client.get("/api/rules").json()["total"] == 8
+
+
+def test_coverage_names_its_attack_version() -> None:
+    assert "version 20.2" in client.get("/coverage").text
+    assert client.get("/api/coverage").json()["attack_version"] == "20.2"
 
 
 def test_invalid_rules_are_shown_but_cover_nothing(monkeypatch) -> None:

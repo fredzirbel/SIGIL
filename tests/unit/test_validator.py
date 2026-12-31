@@ -110,3 +110,23 @@ def test_two_rules_with_one_id_fail(tmp_path: Path) -> None:
     first, second = validate_directory(tmp_path)
     assert first.valid
     assert second.errors == ["Same 'id' as a.yml"]
+
+
+@pytest.mark.parametrize("tag,warning", [
+    ("attack.initial-access", None),
+    ("attack.command-and-control", None),
+    ("attack.ds0009", None),
+    ("attack.initial_access", "as 'attack.initial-access'"),
+    ("attack.t10", "Malformed"),
+])
+def test_attack_tags_follow_sigma(tmp_path: Path, tag: str, warning: str | None) -> None:
+    rule = _write(tmp_path / "rule.yml", "attack.execution", tag)
+    warnings = validate_rule_file(rule).warnings
+
+    assert [warning in w for w in warnings] == ([True] if warning else [])
+
+
+def test_bundled_rules_have_no_warnings() -> None:
+    rules = Path(__file__).resolve().parents[2] / "rules"
+
+    assert [w for result in validate_directory(rules) for w in result.warnings] == []

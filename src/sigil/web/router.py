@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 
 from sigil.attack.mapper import build_coverage, extract_attack_tags
+from sigil.attack.matrix import ATTACK_VERSION
 from sigil.config import get_rules_dir
 from sigil.models import ValidationResult
 from sigil.validator.schema import validate_directory
@@ -83,6 +84,7 @@ def get_coverage() -> dict:
     ]
 
     return {
+        "attack_version": ATTACK_VERSION,
         "coverage_percentage": report.coverage_percentage,
         "total_techniques_covered": report.total_techniques_covered,
         "total_techniques_in_matrix": report.total_techniques_in_matrix,

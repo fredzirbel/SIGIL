@@ -19,6 +19,7 @@ from starlette.types import Scope
 
 import sigil
 from sigil.attack.mapper import build_coverage
+from sigil.attack.matrix import ATTACK_VERSION
 from sigil.config import get_logs_dir
 from sigil.models import ValidationResult
 from sigil.tester.engine import evaluate_rule
@@ -110,5 +111,6 @@ def coverage_page(request: Request) -> HTMLResponse:
     rules = [check.rule for check in load_rules() if check.rule]
     return templates.TemplateResponse(request, "coverage.html", {
         "report": build_coverage(rules),
+        "attack_version": ATTACK_VERSION,
         "titles": {rule.id: rule.title for rule in rules},
     })

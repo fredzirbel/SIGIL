@@ -19,7 +19,7 @@ SIGIL is a complete Detection-as-Code pipeline for Sigma rules. It validates rul
 - **Schema Validation**: validates required fields, UUID format, ATT&CK tag syntax, detection structure, and severity/status enums against the Sigma specification
 - **SIEM Conversion**: converts Sigma rules to Splunk SPL and Microsoft Sentinel KQL via pySigma backends with pipeline transforms
 - **Rule Testing**: checks rules against sample log files, giving true positive, false positive, true negative and false negative verdicts. A rule without a sample that it should find, or a file that can't be read, fails the run
-- **ATT&CK Coverage Mapping**: extracts technique tags from rules and compares them with a list of 105 techniques to show which have a rule
+- **ATT&CK Coverage Mapping**: extracts technique tags from rules and compares them with a list of 104 techniques to show which have a rule
 - **Web Dashboard**: a page for each rule with a sample event, the answer, the reason, and the Splunk and Sentinel queries, plus ATT&CK coverage by tactic
 - **Full Pipeline**: single CLI command chains validate, convert, test, and coverage stages with pass/fail exit codes for CI/CD
 - **8 Sample Rules** spanning Windows process creation, registry, network, Linux process creation, and AWS CloudTrail
@@ -113,7 +113,7 @@ The `sigil pipeline` command runs four stages. It stops if a rule is invalid, an
 | **Validate** | Parses every `.yml` file, checks required fields (`title`, `id`, `logsource`, `detection`, `level`, `status`), validates UUID format, status/level enums, ATT&CK tag syntax, and the condition and modifiers of the detection |
 | **Convert** | Feeds each rule through the pySigma backend for the target SIEM, producing native queries (SPL or KQL) with field mapping pipelines |
 | **Test** | Matches rules against sample log JSON files by log source, evaluates detection conditions, and classifies results as TP/FP/TN/FN. Every rule needs at least one sample that it should find |
-| **Coverage** | Extracts `attack.tXXXX` tags, and shows how many of the 105 listed techniques have a rule. A technique without a rule is no failure |
+| **Coverage** | Extracts `attack.tXXXX` tags, and shows how many of the 104 listed techniques have a rule. A technique without a rule is no failure |
 
 ### Adding a sample log
 
@@ -151,7 +151,7 @@ SIGIL ships with 8 detection rules covering Windows, Linux, and AWS cloud enviro
 
 ## ATT&CK Coverage
 
-The Coverage page at `http://localhost:8000/coverage` groups the techniques by tactic and links each covered one to its rules. The list is a selection of 105 techniques, not all of ATT&CK, so the count says nothing about how well a rule detects a technique.
+The Coverage page at `http://localhost:8000/coverage` groups the techniques by tactic and links each covered one to its rules. The list is a selection of 104 techniques from ATT&CK 20.2, not the whole catalog, so the count says nothing about how well a rule detects a technique.
 
 JSON coverage data is available at `GET /api/coverage` and rule metadata at `GET /api/rules`.
 
@@ -179,7 +179,7 @@ JSON coverage data is available at `GET /api/coverage` and rule metadata at `GET
                                         │
                    ┌────────────────────▼────────────────────┐
                    │        ATT&CK Coverage Mapper           │
-                   │  (105 techniques from Enterprise)       │
+                   │  (104 techniques from Enterprise)       │
                    └────────────────────┬────────────────────┘
                                         │
                    ┌────────────────────▼────────────────────┐
