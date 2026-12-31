@@ -153,7 +153,11 @@ def test_similar_titles_are_saved_to_separate_files(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("address", "found"),
-    [("172.15.0.1", 1), ("172.16.0.1", 0), ("172.31.255.1", 0), ("172.32.0.1", 1)],
+    [
+        ("172.15.0.1", 1), ("172.16.0.1", 0), ("172.31.255.1", 0), ("172.32.0.1", 1),
+        ("::1", 0), ("0:0:0:0:0:0:0:1", 0), ("fe80::5", 0), ("fd12:3456::7", 0),
+        ("2001:db8::1", 1), ("::1234", 1),
+    ],
 )
 def test_private_addresses_are_not_outbound(address: str, found: int) -> None:
     rule = parse_rule_file(

@@ -13,6 +13,7 @@ They come from the regression data of [SigmaHQ/sigma](https://github.com/SigmaHQ
 | File | Recorded by |
 |------|-------------|
 | `practice/5-from-zero/logs/recorded_create_backup.json` | frack113 |
+| `windows_cscript_same_computer_recorded_ignore.json` | frack113 |
 | `windows_lsass_search_recorded_ignore.json` | SigmaHQ Team |
 | `windows_mimikatz_recorded_malicious.json` | frack113 |
 | `windows_powershell_download_recorded_malicious.json` | frack113 |

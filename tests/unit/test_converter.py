@@ -159,6 +159,13 @@ class TestSentinelConverter:
         assert result.errors == []
         assert result.query.startswith(f"{function}\n")
 
+    def test_registry_set_rules_only_find_values_that_are_set(self) -> None:
+        """Splunk's version asks for Sysmon event 13, so Sentinel's needs the same limit."""
+        path = RULES_DIR / "windows/registry/registry_set_persistence_run_key.yml"
+        query = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "t").query
+
+        assert query.startswith('_Im_RegistryEvent\n| where EventType == "RegistryValueSet"\n')
+
     def test_cloudtrail_reads_values_inside_json_columns(self) -> None:
         """Sentinel keeps responseElements as JSON text, so it has to be parsed."""
         result = SentinelConverter().convert(CLOUDTRAIL_RULE, "id", "title")

@@ -22,7 +22,7 @@ from sigil.attack.mapper import build_coverage
 from sigil.attack.matrix import ATTACK_VERSION
 from sigil.config import get_logs_dir
 from sigil.models import ValidationResult
-from sigil.tester.engine import evaluate_rule
+from sigil.tester.engine import evaluate_rule, missing_rules
 from sigil.tester.log_loader import SampleLog, load_sample_logs
 from sigil.web.lesson import build_lesson
 from sigil.web.router import load_rules, rule_data
@@ -95,6 +95,7 @@ def rules_page(request: Request) -> HTMLResponse:
     """List the rules and how they do on the sample logs."""
     checked = load_rules()
     logs, problems = load_sample_logs(get_logs_dir())
+    problems += missing_rules([check.rule for check in checked if check.rule], logs)
     return templates.TemplateResponse(request, "rules.html", {
         "rules": [(rule_data(check), *_test_status(check, logs)) for check in checked],
         "problems": problems,

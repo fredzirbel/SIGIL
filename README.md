@@ -1,123 +1,85 @@
-<div align="center">
-
 # SIGIL
 
-**Detection-as-Code framework for writing, testing, and converting Sigma detection rules.**
+**Write, test and convert Sigma detection rules, and see why each one works.**
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776AB?logo=python&logoColor=white)](https://python.org)
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)](#cicd-pipeline)
+[![CI](https://github.com/fredzirbel/SIGIL/actions/workflows/ci.yml/badge.svg)](https://github.com/fredzirbel/SIGIL/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-</div>
+![A rule page in SIGIL: what the rule looks for, and an event to judge](docs/rule-page.png)
 
----
-
-SIGIL is a complete Detection-as-Code pipeline for Sigma rules. It validates rule syntax against the Sigma specification, converts rules to Splunk SPL and Microsoft Sentinel KQL, tests them against sample log data with TP/FP/TN/FN verdicts, maps coverage to MITRE ATT&CK techniques, and explains each rule in a web dashboard.
-
-## Features
-
-- **Schema Validation**: validates required fields, UUID format, ATT&CK tag syntax, detection structure, and severity/status enums against the Sigma specification
-- **SIEM Conversion**: converts Sigma rules to Splunk SPL and Microsoft Sentinel KQL via pySigma backends with pipeline transforms
-- **Rule Testing**: checks rules against sample log files, giving true positive, false positive, true negative and false negative verdicts. A rule without a sample that it should find, or a file that can't be read, fails the run
-- **ATT&CK Coverage Mapping**: extracts technique tags from rules and compares them with a list of 104 techniques to show which have a rule
-- **Web Dashboard**: a page for each rule with a sample event, the answer, the reason, and the Splunk and Sentinel queries, plus ATT&CK coverage by tactic
-- **Full Pipeline**: single CLI command chains validate, convert, test, and coverage stages with pass/fail exit codes for CI/CD
-- **8 Sample Rules** spanning Windows process creation, registry, network, Linux process creation, and AWS CloudTrail
-- **CI/CD Ready**: GitHub Actions workflow runs linting and tests on every push
-
-## How a Rule Works
+A [Sigma](https://sigmahq.io) rule describes something suspicious in a log, in a format that works for many security tools. SIGIL treats such rules like code (detection as code): it checks them, tests them on sample events, and translates them for Splunk and Microsoft Sentinel.
 
 1. A program starts on a computer, and Windows writes an event with fields such as `Image` (the program) and `CommandLine`.
-2. A [Sigma](https://sigmahq.io) rule says which values in those fields are suspicious.
-3. SIGIL tests the rule on sample events: does it find the attack, and does it ignore harmless events?
-4. SIGIL translates the rule into a query for Splunk or Microsoft Sentinel.
+2. A rule says which values in those fields are suspicious.
+3. SIGIL tests the rule: does it find the attack, and does it ignore harmless events?
+4. SIGIL translates the rule into a query, and shows which [MITRE ATT&CK](https://attack.mitre.org) techniques have a rule.
 
-Run `sigil dashboard` and open a rule to go through these steps with a real example. The tests run on your computer. Only a [run in a real workspace](sentinel-lab/README.md) shows what a query finds there.
+## Start
 
-## Quick Start
+You need Python 3.11 or newer.
 
 ### Local Installation
+
+Linux or macOS (bash):
 
 ```bash
 git clone https://github.com/fredzirbel/SIGIL.git
 cd SIGIL
-python -m venv .venv
-source .venv/bin/activate  # or .venv\Scripts\activate on Windows
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -e ".[dev]"
-```
-
-SIGIL runs from this folder: the dashboard reads the rules and settings here.
-
-### Run the Pipeline
-
-```bash
-# Validate all rules
-sigil validate rules/
-
-# Convert to Splunk SPL
-sigil convert rules/ -t splunk
-
-# Convert to Microsoft Sentinel KQL
-sigil convert rules/ -t sentinel
-
-# Save each full query to its own file
-sigil convert rules/ -t sentinel -o queries/
-
-# Test rules against sample logs
-sigil test rules/ -l sample_logs/
-
-# Show ATT&CK coverage summary
-sigil coverage rules/
-
-# Run the full pipeline (validate + convert + test + coverage)
-sigil pipeline rules/ -t splunk -l sample_logs/
-
-# Launch the web dashboard
 sigil dashboard
 ```
 
-### Docker
+Windows (PowerShell):
 
-```bash
-docker build -t sigil .
-docker run -p 127.0.0.1:8000:8000 sigil
+```powershell
+git clone https://github.com/fredzirbel/SIGIL.git
+cd SIGIL
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+sigil dashboard
 ```
 
-Open **http://localhost:8000** to see the rules.
+Open **http://localhost:8000** and pick a rule. SIGIL runs from this folder: the dashboard reads the rules and settings here.
 
-### Docker Compose
+### Docker
 
 ```bash
 docker compose up --build
 ```
 
-## CLI Commands
+## Practice
 
-| Command | Description |
-|---------|-------------|
-| `sigil validate <rules_dir>` | Validate Sigma rules against the specification |
-| `sigil convert <rules_dir> -t <splunk\|sentinel> [-o DIR]` | Convert rules to a target SIEM query language, and optionally save each query to a file |
-| `sigil test <rules_dir> -l <logs_dir>` | Test rules against sample log files (TP/FP/TN/FN) |
-| `sigil coverage <rules_dir>` | Display MITRE ATT&CK coverage summary |
-| `sigil pipeline <rules_dir> -t <target> -l <logs_dir>` | Run the full pipeline end-to-end |
-| `sigil dashboard [--host HOST] [--port PORT]` | Launch the FastAPI web dashboard |
+The [`practice/`](practice/README.md) folder has five exercises. In four, a rule has a real weakness, and you find and fix it. In the fifth you write a rule from one attack log. A second set of logs then checks that your rule understands the attack, and doesn't only fit the first examples.
 
-Commands print a short summary and list every problem. Add `--details` to see all tests, queries and techniques. `sigil convert` always shows the queries.
+## Commands
 
-## Pipeline Stages
+| Command | What it does |
+|---------|--------------|
+| `sigil validate rules/` | Checks each rule against the Sigma specification |
+| `sigil convert rules/ -t splunk` | Translates the rules, `-t splunk` or `-t sentinel`. Add `-o queries/` to save each query to a file |
+| `sigil test rules/ -l sample_logs/` | Tests the rules on the sample logs |
+| `sigil coverage rules/` | Shows which ATT&CK techniques have a rule |
+| `sigil pipeline rules/ -t splunk -l sample_logs/` | Does all of the above |
+| `sigil dashboard` | Starts the web page, by default for this computer only |
 
-The `sigil pipeline` command runs four stages. It stops if a rule is invalid, and its exit code is 0 only if everything passed.
+Commands print a short summary and list every problem. Add `--details` to see everything behind it. `sigil pipeline` stops if a rule is invalid, and its exit code is 0 only if everything passed.
 
-| Stage | What It Does |
-|-------|-------------|
-| **Validate** | Parses every `.yml` file, checks required fields (`title`, `id`, `logsource`, `detection`), validates UUID format, status/level enums, date format, ATT&CK tag syntax, and the condition and modifiers of the detection |
-| **Convert** | Feeds each rule through the pySigma backend for the target SIEM, producing native queries (SPL or KQL) with field mapping pipelines |
-| **Test** | Matches rules against sample log JSON files by log source, evaluates detection conditions, and classifies results as TP/FP/TN/FN. Every rule needs at least one sample that it should find |
-| **Coverage** | Extracts `attack.tXXXX` tags, and shows how many of the 104 listed techniques have a rule. A technique without a rule is no failure |
+`sigil test` also fails if a rule has no sample that it should find, or if a sample expects a rule that is missing. To test only a part of the rules on purpose, add `--part`: `sigil test rules/cloud -l sample_logs/ --part`.
+
+These tests run on your computer. They check the logic of a rule, not what a query finds in a real workspace. For that, see [`sentinel-lab/`](sentinel-lab/README.md).
+
+## Add a rule
+
+1. Put the rule as a `.yml` file into `rules/`. It needs a `title`, an `id` (a new UUID), a `logsource` and a `detection` with one `condition`.
+2. Add a sample log with an event that it should find, see below.
+3. Run `sigil pipeline rules/ -t sentinel -l sample_logs/`.
 
 ### Adding a sample log
 
-Each rule needs a JSON file in `sample_logs/` with an event that it should find. `log_source` must match the rule's `logsource`, and `should_match_rules` lists the ids of the rules that should match. Leave that list empty for a harmless event that no rule should find.
+Each rule needs a JSON file in `sample_logs/` with an event that it should find. `log_source` must match the rule's `logsource`, and `should_match_rules` lists the ids of the rules that should match. Leave that list empty for an event that no rule should find.
 
 ```json
 {
@@ -132,121 +94,24 @@ Each rule needs a JSON file in `sample_logs/` with an event that it should find.
 }
 ```
 
-The tester reads conditions with pySigma, the library that also writes the queries. It checks the logic of a rule, not what a query finds in a real workspace. Give a rule one condition: several conditions in a list are rejected, so join them with `or`.
+Some samples are real events from the SigmaHQ project, see [credits and license](sample_logs/README.md).
 
-## Sample Rules
+## How it is built
 
-SIGIL ships with 8 detection rules covering Windows, Linux, and AWS cloud environments:
-
-| Rule | Platform | Tactic | Technique | Level |
-|------|----------|--------|-----------|-------|
-| Mimikatz Credential Dumping | Windows | Credential Access | T1003.001 | Critical |
-| LSASS Memory Access | Windows | Credential Access | T1003.001 | Critical |
-| PowerShell Download Cradle | Windows | Execution, C2 | T1059.001, T1105 | High |
-| Scheduled Task Creation | Windows | Persistence, Execution | T1053.005 | Medium |
-| Registry Run Key Persistence | Windows | Persistence | T1547.001 | High |
-| Suspicious Outbound Connection | Windows | Command and Control | T1071.001 | Medium |
-| Linux Reverse Shell | Linux | Execution | T1059.004 | Critical |
-| AWS Root Console Login | AWS | Initial Access | T1078.004 | Critical |
-
-## ATT&CK Coverage
-
-The Coverage page at `http://localhost:8000/coverage` groups the techniques by tactic and links each covered one to its rules. The list is a selection of 104 techniques from ATT&CK 20.2, not the whole catalog, so the count says nothing about how well a rule detects a technique.
-
-JSON coverage data is available at `GET /api/coverage` and rule metadata at `GET /api/rules`.
-
-## Architecture
-
-```
-                   ┌─────────────────────────────────────────┐
-                   │           CLI  (argparse + Rich)        │
-                   │  validate | convert | test | coverage   │
-                   └────────────────────┬────────────────────┘
-                                        │
-          ┌─────────────────────────────┼─────────────────────────────┐
-          │                             │                             │
- ┌────────▼────────┐        ┌───────────▼──────────┐       ┌─────────▼────────┐
- │    Validator     │        │     Converter        │       │     Tester       │
- │  (schema.py)    │        │ (splunk / sentinel)  │       │   (engine.py)    │
- ├─────────────────┤        ├──────────────────────┤       ├──────────────────┤
- │ Required fields │        │ pySigma backends     │       │ Log loader       │
- │ UUID format     │        │ Pipeline transforms  │       │ Condition eval   │
- │ ATT&CK tags     │        │ Field mappings       │       │ TP/FP/TN/FN     │
- │ Detection block │        │ SPL + KQL output     │       │ Verdict report   │
- └─────────────────┘        └──────────────────────┘       └──────────────────┘
-          │                             │                             │
-          └─────────────────────────────┼─────────────────────────────┘
-                                        │
-                   ┌────────────────────▼────────────────────┐
-                   │        ATT&CK Coverage Mapper           │
-                   │  (104 techniques from Enterprise)       │
-                   └────────────────────┬────────────────────┘
-                                        │
-                   ┌────────────────────▼────────────────────┐
-                   │        FastAPI Web Dashboard            │
-                   │  (Jinja2 pages + JSON API endpoints)    │
-                   └─────────────────────────────────────────┘
-```
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/` | List of rules with their test results |
-| `GET` | `/rules/{id}` | One rule, explained with sample events |
-| `GET` | `/coverage` | ATT&CK coverage by tactic |
-| `GET` | `/api/coverage` | JSON coverage data (per-tactic breakdowns, gaps) |
-| `GET` | `/api/rules` | JSON rule list with validation status and ATT&CK tags |
-
-## Tech Stack
-
-- **Backend:** Python 3.11, FastAPI, Uvicorn
-- **Rule Parsing:** PyYAML, pySigma, pydantic
-- **SIEM Backends:** pysigma-backend-splunk, pysigma-backend-kusto, pysigma-pipeline-sysmon
-- **Frontend:** Jinja2 templates, vanilla CSS (light and dark)
-- **CLI Output:** Rich
-- **CI/CD:** GitHub Actions (lint + test)
-- **Container:** Docker, Docker Compose
+- Python with [pySigma](https://github.com/SigmaHQ/pySigma), the library that reads the rules for the tests and also writes the queries
+- FastAPI and Jinja2 for the web pages, with plain CSS and JavaScript
+- The coverage page lists a selection of ATT&CK techniques, not the whole catalog. A technique with a rule is not fully covered: one rule never finds every form of it
+- Other programs can read `/api/rules` and `/api/coverage` as JSON
 
 ## Development
 
-### Setup
-
-```bash
-git clone https://github.com/fredzirbel/SIGIL.git
-cd SIGIL
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-pre-commit install
-```
-
-### Running Tests
-
 ```bash
 pytest
-```
-
-### Linting
-
-```bash
 ruff check src/ tests/
 ```
 
-## CI/CD Pipeline
-
-The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push to `main` and `dev`:
-
-1. **Checkout** the repository
-2. **Setup** Python 3.11 on Linux and 3.14 on Windows
-3. **Install** dependencies with `pip install -e ".[dev]"`
-4. **Lint** with ruff across `src/` and `tests/`
-5. **Test** with pytest
-
-A second workflow (`.github/workflows/sigma-validate.yml`) runs on every pull request that changes a rule. It validates the rules, converts them for Splunk and Sentinel, and tests them against the sample logs.
-
-To test the Sentinel queries in a real workspace, see [`sentinel-lab/`](sentinel-lab/README.md).
+GitHub runs both, and `sigil pipeline`, for every pull request.
 
 ## License
 
-MIT
+MIT. The [recorded sample events](sample_logs/README.md) come from SigmaHQ and have their own license.

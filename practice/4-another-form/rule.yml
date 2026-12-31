@@ -1,12 +1,21 @@
 title: Linux Reverse Shell via Common Interpreters
 id: e4bc1c5a-93d7-4f62-b5f8-7a29c3d1e6b0
+related:  # rules in the SigmaHQ collection, https://github.com/SigmaHQ/sigma
+    - id: 7f734ed0-4f47-46c0-837f-6ee62505abd9  # Potential Netcat Reverse Shell Execution
+      type: similar
+    - id: 259df6bc-003f-4306-9f54-4ff1a08fa38e  # Potential Perl Reverse Shell Execution
+      type: similar
 status: experimental
 level: critical
 description: >
     Detects commands commonly used to establish reverse shell connections
     on Linux systems using bash, python, netcat, or other interpreters.
+references:
+    - https://pentestmonkey.net/cheat-sheet/shells/reverse-shell-cheat-sheet
+    - https://attack.mitre.org/techniques/T1059/004/
 author: Fred Zirbel
 date: 2025-01-15
+modified: 2026-12-31
 tags:
     - attack.execution
     - attack.t1059.004
