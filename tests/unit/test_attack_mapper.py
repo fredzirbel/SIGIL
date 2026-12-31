@@ -183,7 +183,7 @@ class TestGapIdentification:
     def test_gaps_outnumber_covered(self) -> None:
         """With only a handful of fixture rules, gaps should far outnumber covered."""
         report = build_coverage(_rules(FIXTURES))
-        # We have ~105 techniques and only 2 covered from fixtures
+        # We have ~104 techniques and only 2 covered from fixtures
         assert len(report.gaps) > report.total_techniques_covered
 
     def test_covered_technique_not_in_gaps(self) -> None:

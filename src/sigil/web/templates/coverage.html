@@ -5,7 +5,7 @@
 {% block content %}
 <h1>ATT&amp;CK coverage</h1>
 <p class="lead">{{ report.total_techniques_covered }} of the {{ report.total_techniques_in_matrix }} techniques that SIGIL lists have a rule.</p>
-<p class="why">ATT&amp;CK is MITRE's catalog of what attackers do. A tactic is their goal, a technique is how they reach it. SIGIL lists only a part of the catalog, and one rule never finds every form of a technique. A technique without a rule is no error, only an idea for the next one.</p>
+<p class="why">ATT&amp;CK is MITRE's catalog of what attackers do. A tactic is their goal, a technique is how they reach it. SIGIL lists only a part of version {{ attack_version }}, and one rule never finds every form of a technique. A technique without a rule is no error, only an idea for the next one.</p>
 
 <div class="tactics">
     {% for tactic, techniques in report.tactics.items() %}
