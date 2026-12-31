@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "The same attack with other options - malicious",
+        "should_match_rules": [
+            "a2105bbb-4e13-408f-b4f6-8f9c5ac2a360"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\vssadmin.exe",
+            "CommandLine": "vssadmin.exe  delete shadows /shadow={11111111-2222-3333-4444-555555555555}",
+            "ParentImage": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

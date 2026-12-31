@@ -1,0 +1,40 @@
+{
+    "metadata": {
+        "description": "Recorded in a lab: a new scheduled task runs a command at every sign-in - malicious",
+        "should_match_rules": [
+            "7dcd1a10-f2c5-4927-abc6-1a27e4a5a428"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        },
+        "source": "https://github.com/SigmaHQ/sigma/blob/a75d8c60219e454740c88a104b2526ad94bb03ba/regression_data/rules/windows/process_creation/proc_creation_win_schtasks_schedule_type/24c8392b-aa3c-46b7-a545-43f71657fe98.json"
+    },
+    "events": [
+        {
+            "RuleName": "technique_id=T1053.005,technique_name=Scheduled Task/Job",
+            "UtcTime": "2026-08-12 17:48:25.565",
+            "ProcessGuid": "570E49AA-B1E9-6A7C-EC05-000000001400",
+            "ProcessId": 4040,
+            "Image": "C:\\Windows\\System32\\schtasks.exe",
+            "FileVersion": "10.0.26100.6725 (WinBuild.160101.0800)",
+            "Description": "Task Scheduler Configuration Tool",
+            "Product": "Microsoft® Windows® Operating System",
+            "Company": "Microsoft Corporation",
+            "OriginalFileName": "schtasks.exe",
+            "CommandLine": "schtasks  /create /tn \"T1053_005_OnLogon\" /sc onlogon /tr \"cmd.exe /c calc.exe\"",
+            "CurrentDirectory": "C:\\Users\\frack113\\AppData\\Local\\Temp\\",
+            "User": "SigmaCatchVm\\frack113",
+            "LogonGuid": "570E49AA-C366-6A76-1EDD-080000000000",
+            "LogonId": "0x8dd1e",
+            "TerminalSessionId": 1,
+            "IntegrityLevel": "High",
+            "Hashes": "SHA1=DEE1B9222DA8463EA02CFD76EFD4371FEA3F88E3,MD5=0EB0E5987DADDBBCFAB61F46FC44ABE0,SHA256=B96AF3066F0B9DE8A460F77BAAE006C5372A266BE18C561DAA7C7AE8635D399D,IMPHASH=A7B2338D5533AE221C0EB231BBEC0787",
+            "ParentProcessGuid": "570E49AA-B1E9-6A7C-EA05-000000001400",
+            "ParentProcessId": 9264,
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "ParentCommandLine": "\"cmd.exe\" /c schtasks /create /tn \"T1053_005_OnLogon\" /sc onlogon /tr \"cmd.exe /c calc.exe\" & schtasks /create /tn \"T1053_005_OnStartup\" /sc onstart /ru system /tr \"cmd.exe /c calc.exe\"",
+            "ParentUser": "SigmaCatchVm\\frack113"
+        }
+    ]
+}

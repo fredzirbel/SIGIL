@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "ProcDump waits for an error in the company's own program - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Tools\\procdump64.exe",
+            "CommandLine": "procdump64.exe -e 1 -w reportviewer.exe C:\\Dumps",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

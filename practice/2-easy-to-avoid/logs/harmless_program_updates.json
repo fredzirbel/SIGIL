@@ -1,0 +1,24 @@
+{
+    "metadata": {
+        "description": "Two installed programs update themselves - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "registry_set",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Program Files\\BackupAgent\\setup.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\BackupAgent",
+            "Details": "C:\\Program Files\\BackupAgent\\agent.exe",
+            "User": "NT AUTHORITY\\SYSTEM"
+        },
+        {
+            "Image": "C:\\Program Files (x86)\\ScanTool\\setup.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\ScanTool",
+            "Details": "C:\\Program Files (x86)\\ScanTool\\scan.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

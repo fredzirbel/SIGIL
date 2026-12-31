@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "The same attack on one drive only - malicious",
+        "should_match_rules": [
+            "a2105bbb-4e13-408f-b4f6-8f9c5ac2a360"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\vssadmin.exe",
+            "CommandLine": "\"C:\\Windows\\System32\\vssadmin.exe\" Delete Shadows /For=C: /Oldest /Quiet",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "NT AUTHORITY\\SYSTEM"
+        }
+    ]
+}

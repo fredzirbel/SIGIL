@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "A developer copies the memory of another program of the company - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Tools\\procdump64.exe",
+            "CommandLine": "procdump64.exe -accepteula -ma inventory2.exe C:\\Dumps\\2025",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

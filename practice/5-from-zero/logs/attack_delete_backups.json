@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "Before it locks the files, ransomware deletes the backup copies that Windows made - malicious",
+        "should_match_rules": [
+            "a2105bbb-4e13-408f-b4f6-8f9c5ac2a360"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\vssadmin.exe",
+            "CommandLine": "vssadmin delete shadows /all /quiet",
+            "ParentImage": "C:\\Users\\Public\\locker.exe",
+            "User": "NT AUTHORITY\\SYSTEM"
+        }
+    ]
+}

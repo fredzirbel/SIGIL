@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "A nightly job copies backups to another server - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "linux"
+        }
+    },
+    "events": [
+        {
+            "Image": "/usr/bin/rsync",
+            "CommandLine": "rsync -a /srv/backup/ backup@10.0.0.40:/srv/backup/ -e /usr/bin/ssh",
+            "ParentImage": "/usr/sbin/cron",
+            "User": "root"
+        }
+    ]
+}

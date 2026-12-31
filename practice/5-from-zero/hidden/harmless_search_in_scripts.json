@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "An admin searches old scripts for a command - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\findstr.exe",
+            "CommandLine": "findstr /s /i /c:\"vssadmin delete shadows\" C:\\Scripts\\*.cmd",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

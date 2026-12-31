@@ -1,0 +1,26 @@
+{
+    "metadata": {
+        "description": "Recorded in a lab: a file in a Temp folder with the name of a Windows program, svchost.exe, writes to the RunOnce key - malicious",
+        "should_match_rules": [
+            "5b227f38-15db-4baf-b9c3-65814e948a57"
+        ],
+        "log_source": {
+            "category": "registry_set",
+            "product": "windows"
+        },
+        "source": "https://github.com/SigmaHQ/sigma/blob/a75d8c60219e454740c88a104b2526ad94bb03ba/regression_data/rules/windows/registry/registry_set/registry_set_susp_run_key_img_folder/02ee49e2-e294-4d0f-9278-f5b3212fc588.json"
+    },
+    "events": [
+        {
+            "RuleName": "technique_id=T1547.001,technique_name=Registry Run Keys / Start Folder",
+            "EventType": "SetValue",
+            "UtcTime": "2026-08-12 17:39:15.998",
+            "ProcessGuid": "570E49AA-AFC3-6A7C-4705-000000001400",
+            "ProcessId": 3664,
+            "Image": "C:\\Users\\frack113\\AppData\\Local\\Temp\\svchost.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce\\wextract_cleanup0",
+            "Details": "rundll32.exe C:\\WINDOWS\\system32\\advpack.dll,DelNodeRunDLL32 \"C:\\Users\\frack113\\AppData\\Local\\Temp\\IXP000.TMP\\\"",
+            "User": "SigmaCatchVm\\frack113"
+        }
+    ]
+}

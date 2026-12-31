@@ -1,0 +1,33 @@
+title: LSASS Memory Access via Suspicious Process
+id: 9fe5a108-2d78-441e-83b3-5d3c8a7e15d4
+status: experimental
+level: critical
+description: >
+    Detects processes accessing LSASS memory, commonly associated with
+    credential dumping tools like Mimikatz, ProcDump, and comsvcs.dll.
+author: Fred Zirbel
+date: 2025-01-15
+tags:
+    - attack.credential-access
+    - attack.t1003.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_procdump:
+        Image|endswith:
+            - '\procdump.exe'
+            - '\procdump64.exe'
+        CommandLine|contains: 'lsass'
+    selection_rundll32:
+        Image|endswith: '\rundll32.exe'
+        CommandLine|contains:
+            - 'comsvcs.dll'
+            - 'MiniDump'
+    selection_taskmgr:
+        Image|endswith: '\taskmgr.exe'
+        CommandLine|contains: 'lsass'
+    condition: selection_procdump or selection_rundll32 or selection_taskmgr
+falsepositives:
+    - Authorized security assessments and penetration tests
+    - Crash dump collection by system administrators

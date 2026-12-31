@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "An admin waits for a file from another server - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "linux"
+        }
+    },
+    "events": [
+        {
+            "Image": "/usr/bin/nc",
+            "CommandLine": "nc -l -p 9000",
+            "ParentImage": "/bin/bash",
+            "User": "admin"
+        }
+    ]
+}
