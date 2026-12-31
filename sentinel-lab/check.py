@@ -23,13 +23,19 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-import yaml
-
 from sigil.converter.sentinel import SentinelConverter
+from sigil.models import SigmaRule
+from sigil.tester.engine import evaluate_ruleset
 from sigil.tester.log_loader import SampleLog, load_sample_logs
+from sigil.validator.schema import validate_directory
 
 # The column that holds the marker of a sample, for the tables without DvcHostname
 MARKER_COLUMN = {"AWSCloudTrail": "AwsRequestId_", "SecurityEvent": "Computer"}
+
+WORKS = "found its attack, nothing else"
+
+# Sysmon shortens these names, Sentinel writes them out
+REGISTRY_ROOTS = {"HKLM": "HKEY_LOCAL_MACHINE", "HKU": "HKEY_USERS"}
 
 
 def az(*args: str) -> str:
@@ -61,15 +67,21 @@ def post(url: str, bearer: str, body: object) -> dict:
         return {"error": f"HTTP {exc.code}: {exc.read().decode(errors='replace')[:600]}"}
 
 
-def to_row(log: SampleLog, event: dict, marker: str, now: str) -> tuple[str, dict]:
-    """Write a sample event the way Sentinel stores it. Return (table, row)."""
+def to_row(log: SampleLog, event: dict, marker: str, now: str) -> tuple[str, dict] | None:
+    """Write a sample event the way Sentinel stores it.
+
+    Returns:
+        (table, row), or None if the lab has no table for this kind of event.
+    """
     category = log.log_source.get("category", "")
     if "eventName" in event:
+        identity = event.get("userIdentity", {})
         return "AWSCloudTrail", {
             "TimeGenerated": now, "AwsRequestId_": marker,
-            "EventName": event["eventName"], "EventSource": "signin.amazonaws.com",
-            "UserIdentityType": event["userIdentity"]["type"],
-            "UserIdentityArn": event["userIdentity"].get("arn", ""),
+            "EventName": event["eventName"],
+            "EventSource": event.get("eventSource", "signin.amazonaws.com"),
+            "UserIdentityType": identity.get("type", ""),
+            "UserIdentityArn": identity.get("arn", ""),
             "ResponseElements": json.dumps(event.get("responseElements", {})),
             "SourceIpAddress": event.get("sourceIPAddress", ""),
         }
@@ -102,21 +114,24 @@ def to_row(log: SampleLog, event: dict, marker: str, now: str) -> tuple[str, dic
         }
     if category == "registry_set":
         key, _, value = event["TargetObject"].rpartition("\\")
+        root, _, path = key.partition("\\")
         return "ASimRegistryEventLogs", {
             **common, "EventType": "RegistryValueSet",
             "ActorUsername": event.get("User", ""), "ActingProcessName": event["Image"],
-            "RegistryKey": key.replace("HKLM", "HKEY_LOCAL_MACHINE", 1),
+            "RegistryKey": f"{REGISTRY_ROOTS.get(root.upper(), root)}\\{path}",
             "RegistryValue": value, "RegistryValueData": event.get("Details", ""),
         }
     if category == "network_connection":
+        outbound = str(event.get("Initiated", "true")).lower() == "true"
         return "ASimNetworkSessionLogs", {
-            **common, "EventType": "NetworkSession", "NetworkDirection": "Outbound",
+            **common, "EventType": "NetworkSession",
+            "NetworkDirection": "Outbound" if outbound else "Inbound",
             "SrcIpAddr": event["SourceIp"], "DstIpAddr": event["DestinationIp"],
             "DstPortNumber": int(event["DestinationPort"]),
             "SrcAppName": event["Image"], "SrcAppType": "Process",
             "SrcUsername": event.get("User", ""),
         }
-    raise ValueError(f"No Sentinel table for {log.file_path}")
+    return None
 
 
 class Workspace:
@@ -146,12 +161,42 @@ def found_by(workspace: Workspace, query: str, run: str) -> set[str]:
     ))
 
 
+def check_rule(
+    workspace: Workspace, rule: SigmaRule, text: str, run: str,
+    samples: dict[str, SampleLog], without_table: list[SampleLog],
+) -> str:
+    """Run a rule's query and say in words what it found."""
+    result = SentinelConverter().convert(text, rule.id, rule.title)
+    if result.errors:
+        return f"NOT CONVERTED {result.errors[0].splitlines()[0]}"
+    unsent = [Path(s.file_path).stem for s in without_table if rule.id in s.should_match_rules]
+    if unsent:
+        return f"NOT CHECKED the lab has no table for {unsent}"
+    try:
+        found = found_by(workspace, result.query, run)
+    except RuntimeError as exc:
+        return f"ERROR {exc}"
+    expected = {m for m, log in samples.items() if rule.id in log.should_match_rules}
+    names = {m: Path(log.file_path).stem for m, log in samples.items()}
+    missed = [names[m] for m in sorted(expected - found)]
+    extra = [names[m] for m in sorted(found - expected)]
+    if not (missed or extra):
+        return WORKS
+    return f"MISSED {missed} " * bool(missed) + f"ALSO FOUND {extra}" * bool(extra)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--resource-group", required=True)
     parser.add_argument("--deployment", default="main", help="Name of the deployment")
     parser.add_argument("--wait", type=int, default=20, help="Minutes to wait for the logs")
     args = parser.parse_args()
+
+    # The same checks as "sigil test": without them, a rule could seem to work by accident.
+    rules_dir, logs_dir = Path("rules"), Path("sample_logs")
+    _, problems = evaluate_ruleset(rules_dir, logs_dir)
+    if problems:
+        sys.exit("Nothing was sent. Fix this first:\n" + "\n".join(problems))
 
     out = json.loads(az("deployment", "group", "show", "-g", args.resource_group,
                         "-n", args.deployment, "--query", "properties.outputs", "-o", "json"))
@@ -160,17 +205,20 @@ def main() -> None:
 
     run = f"sigil-{uuid.uuid4().hex[:6]}"
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    logs, problems = load_sample_logs(Path("sample_logs"))
-    if problems:
-        sys.exit("\n".join(problems))
     samples: dict[str, SampleLog] = {}
+    without_table: list[SampleLog] = []
     rows: dict[str, list[dict]] = {}
-    for number, log in enumerate(logs):
+    for number, log in enumerate(load_sample_logs(logs_dir)[0]):
         marker = f"{run}-{number:02}"
+        converted = [to_row(log, event, marker, now) for event in log.events]
+        if None in converted:
+            without_table.append(log)
+            continue
         samples[marker] = log
-        for event in log.events:
-            table, row = to_row(log, event, marker, now)
+        for table, row in converted:
             rows.setdefault(table, []).append(row)
+    if not rows:
+        sys.exit("Nothing was sent. The lab has no table for any of the sample logs.")
 
     sender = token("https://monitor.azure.com")
     for table, batch in rows.items():
@@ -202,24 +250,14 @@ def main() -> None:
 
     wrong = 0
     print(f"\n{'Rule':<55} Result")
-    for path in sorted(Path("rules").rglob("*.yml")):
-        text = path.read_text(encoding="utf-8")
-        rule = yaml.safe_load(text)
-        result = SentinelConverter().convert(text, rule["id"], rule["title"])
-        expected = {m for m, log in samples.items() if rule["id"] in log.should_match_rules}
-        try:
-            found = found_by(workspace, result.query, run)
-        except RuntimeError as exc:
-            verdict = f"ERROR {exc}"
-        else:
-            names = {m: Path(samples[m].file_path).stem for m in samples}
-            missed = [names[m] for m in sorted(expected - found)]
-            extra = [names[m] for m in sorted(found - expected)]
-            verdict = "found its attack, nothing else" if not (missed or extra) else (
-                f"MISSED {missed} " * bool(missed) + f"ALSO FOUND {extra}" * bool(extra))
-        wrong += not verdict.startswith("found")
-        print(f"{rule['title']:<55} {verdict}")
-    print(f"\n{wrong} of the rules need work." if wrong else "\nAll rules work in this workspace.")
+    for check in validate_directory(rules_dir):
+        rule = check.rule
+        text = Path(check.rule_path).read_text(encoding="utf-8")
+        verdict = check_rule(workspace, rule, text, run, samples, without_table)
+        wrong += verdict != WORKS
+        print(f"{rule.title:<55} {verdict}")
+    print(f"\n{wrong} of the rules did not work or could not be checked." if wrong
+          else "\nAll rules work in this workspace.")
     sys.exit(1 if wrong else 0)
 
 

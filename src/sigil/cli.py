@@ -197,6 +197,7 @@ def cmd_test(args: argparse.Namespace) -> int:
     results, problems = evaluate_ruleset(
         _resolve_dir(args.rules_dir, "Rules directory"),
         _resolve_dir(args.logs_dir, "Logs directory"),
+        part=args.part,
     )
     wrong = [r for r in results if r.expected_match != r.actual_match]
 
@@ -401,6 +402,11 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Directory containing sample log JSON files",
     )
+    p_test.add_argument(
+        "--part",
+        action="store_true",
+        help="The folder holds only a part of the rules, so don't report missing ones",
+    )
     _add_details(p_test)
     p_test.set_defaults(func=cmd_test)
 
@@ -440,7 +446,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Directory containing sample log JSON files",
     )
     _add_details(p_pipeline)
-    p_pipeline.set_defaults(func=cmd_pipeline, output=None)
+    p_pipeline.set_defaults(func=cmd_pipeline, output=None, part=False)
 
     # -- dashboard -------------------------------------------------------
     p_dashboard = subparsers.add_parser(

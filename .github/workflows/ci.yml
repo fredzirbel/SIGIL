@@ -27,5 +27,8 @@ jobs:
       - name: Lint with ruff
         run: ruff check src/ tests/
 
+      - name: Check the rules
+        run: sigil pipeline rules/ -t sentinel -l sample_logs/
+
       - name: Run tests
         run: pytest --tb=short -q

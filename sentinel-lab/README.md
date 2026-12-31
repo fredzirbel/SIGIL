@@ -1,6 +1,6 @@
 # Test the queries in a real Sentinel workspace
 
-`main.bicep` creates a small [Microsoft Sentinel](https://learn.microsoft.com/azure/sentinel/quickstart-onboard) workspace. `check.py` sends the attacks from `sample_logs/` to it, runs the query of every rule, and says which attacks were found.
+`main.bicep` creates a small [Microsoft Sentinel](https://learn.microsoft.com/azure/sentinel/quickstart-onboard) workspace. `check.py` sends the attacks from `sample_logs/` to it, runs the query of every rule, and says which attacks were found. Before it sends anything, it makes the same checks as `sigil test`: it stops if a rule is missing, invalid or has no sample log.
 
 **Cost:** a new workspace is [free for 31 days, up to 10 GB a day](https://learn.microsoft.com/azure/sentinel/billing). This one stops at 0.1 GB a day, and a run sends a few KB. Delete the resource group before the 31 days are over.
 
@@ -20,6 +20,8 @@ az group delete --name sigil-lab
 ```
 
 **If the deployment stops with `InvalidOutputTable`,** Sentinel is still creating its tables. Wait two minutes and run the same `az deployment` command again. After it, wait five minutes before `check.py`: the right to send logs needs that long.
+
+**`NOT CHECKED`** means that the lab has no table for this kind of event. It has tables for process, registry value, network and AWS events. Such a rule does not count as working.
 
 **What it proves:**
 

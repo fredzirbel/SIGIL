@@ -125,21 +125,21 @@ class TestBuildCoverage:
         assert 0.0 < report.coverage_percentage < 100.0
 
     def test_coverage_from_project_rules(self) -> None:
-        """Coverage from the full rules/ directory should pick up all 8 sample techniques."""
-        report = build_coverage(_rules(PROJECT_RULES))
+        """The report should cover exactly the techniques that the shipped rules are tagged with."""
+        rules = _rules(PROJECT_RULES)
+        report = build_coverage(rules)
 
-        expected_techniques = {
-            "T1059.001", "T1003.001", "T1547.001", "T1071.001",
-            "T1053.005", "T1059.004", "T1078.004", "T1105",
-        }
+        tagged = {technique for rule in rules for technique in extract_attack_tags(rule)}
+        expected_techniques = tagged & set(ENTERPRISE_MATRIX)
+        assert expected_techniques
         covered_ids: set[str] = set()
         for entries in report.tactics.values():
             for entry in entries:
                 if entry.rule_count > 0:
                     covered_ids.add(entry.technique_id)
 
-        assert expected_techniques.issubset(covered_ids)
-        assert report.total_techniques_covered >= len(expected_techniques)
+        assert covered_ids == expected_techniques
+        assert report.total_techniques_covered == len(expected_techniques)
 
     def test_coverage_percentage_calculation(self) -> None:
         """The percentage should equal (covered / total) * 100."""
