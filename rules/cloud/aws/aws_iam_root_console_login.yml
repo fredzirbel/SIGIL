@@ -9,7 +9,7 @@ description: >
 author: Fred Zirbel
 date: 2025/01/15
 tags:
-    - attack.initial_access
+    - attack.initial-access
     - attack.t1078.004
 logsource:
     product: aws

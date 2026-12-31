@@ -16,8 +16,12 @@ from pydantic import ValidationError
 from sigil.detection import parse_detection
 from sigil.models import SigmaRule, ValidationResult
 
-# ATT&CK tag pattern: attack.tXXXX or attack.tXXXX.XXX or attack.tactic_name
-ATTACK_TAG_RE = re.compile(r"^attack\.(t\d{4}(\.\d{3})?|[a-z_]+)$", re.IGNORECASE)
+# The tags that Sigma lists for ATT&CK: a tactic such as attack.initial-access, a technique such as
+# attack.t1059.001, or the ID of a group, software, data source, mitigation or asset.
+# https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-tags.md
+ATTACK_TAG_RE = re.compile(
+    r"^attack\.([a-z]+(-[a-z]+)*|t\d{4}(\.\d{3})?|(g|s|ds|m|a)\d{4})$", re.IGNORECASE,
+)
 
 REQUIRED_FIELDS = {"title", "id", "logsource", "detection", "level", "status"}
 VALID_STATUSES = {"experimental", "test", "stable"}
@@ -225,7 +229,11 @@ def _validate_tags(tags: list, warnings: list[str]) -> list[str]:
     for tag in tags:
         tag_str = str(tag)
         if tag_str.startswith("attack.") and not ATTACK_TAG_RE.match(tag_str):
-            warnings.append(f"Malformed ATT&CK tag: '{tag_str}'")
+            with_hyphens = tag_str.replace("_", "-")
+            if ATTACK_TAG_RE.match(with_hyphens):
+                warnings.append(f"Sigma writes the tag '{tag_str}' as '{with_hyphens}'")
+            else:
+                warnings.append(f"Malformed ATT&CK tag: '{tag_str}'")
 
     if not any(str(t).startswith("attack.t") for t in tags):
         warnings.append("No ATT&CK technique tags found — coverage mapping will be incomplete")
