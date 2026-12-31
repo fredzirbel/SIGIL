@@ -40,8 +40,8 @@ def rule_data(check: ValidationResult) -> dict:
     return {
         "title": rule.title if rule else Path(check.rule_path).name,
         "id": rule.id if rule else "",
-        "status": rule.status.value if rule else "",
-        "level": rule.level.value if rule else "",
+        "status": rule.status.value if rule and rule.status else "",
+        "level": rule.level.value if rule and rule.level else "",
         "description": rule.description if rule else "",
         "author": rule.author if rule else "",
         "valid": check.valid,

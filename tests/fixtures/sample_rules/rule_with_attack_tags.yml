@@ -4,7 +4,7 @@ status: stable
 level: high
 description: Rule with multiple ATT&CK technique tags for coverage testing.
 author: Test Author
-date: 2025/01/01
+date: 2025-01-01
 tags:
     - attack.execution
     - attack.t1059.001

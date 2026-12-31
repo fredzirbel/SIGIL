@@ -1,12 +1,12 @@
 title: Scheduled Task Creation via Command Line
 id: 7dcd1a10-f2c5-4927-abc6-1a27e4a5a428
-status: stable
+status: experimental
 level: medium
 description: >
     Detects creation of scheduled tasks via schtasks.exe, commonly used
     by adversaries for persistence and execution of malicious payloads.
 author: Fred Zirbel
-date: 2025/01/15
+date: 2025-01-15
 tags:
     - attack.persistence
     - attack.execution

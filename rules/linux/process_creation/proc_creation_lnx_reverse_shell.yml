@@ -1,12 +1,12 @@
 title: Linux Reverse Shell via Common Interpreters
 id: e4bc1c5a-93d7-4f62-b5f8-7a29c3d1e6b0
-status: stable
+status: experimental
 level: critical
 description: >
     Detects commands commonly used to establish reverse shell connections
     on Linux systems using bash, python, netcat, or other interpreters.
 author: Fred Zirbel
-date: 2025/01/15
+date: 2025-01-15
 tags:
     - attack.execution
     - attack.t1059.004

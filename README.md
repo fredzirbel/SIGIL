@@ -110,7 +110,7 @@ The `sigil pipeline` command runs four stages. It stops if a rule is invalid, an
 
 | Stage | What It Does |
 |-------|-------------|
-| **Validate** | Parses every `.yml` file, checks required fields (`title`, `id`, `logsource`, `detection`, `level`, `status`), validates UUID format, status/level enums, ATT&CK tag syntax, and the condition and modifiers of the detection |
+| **Validate** | Parses every `.yml` file, checks required fields (`title`, `id`, `logsource`, `detection`), validates UUID format, status/level enums, date format, ATT&CK tag syntax, and the condition and modifiers of the detection |
 | **Convert** | Feeds each rule through the pySigma backend for the target SIEM, producing native queries (SPL or KQL) with field mapping pipelines |
 | **Test** | Matches rules against sample log JSON files by log source, evaluates detection conditions, and classifies results as TP/FP/TN/FN. Every rule needs at least one sample that it should find |
 | **Coverage** | Extracts `attack.tXXXX` tags, and shows how many of the 104 listed techniques have a rule. A technique without a rule is no failure |

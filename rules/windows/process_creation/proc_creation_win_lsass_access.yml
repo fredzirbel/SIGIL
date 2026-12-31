@@ -1,12 +1,12 @@
 title: LSASS Memory Access via Suspicious Process
 id: 9fe5a108-2d78-441e-83b3-5d3c8a7e15d4
-status: stable
+status: experimental
 level: critical
 description: >
     Detects processes accessing LSASS memory, commonly associated with
     credential dumping tools like Mimikatz, ProcDump, and comsvcs.dll.
 author: Fred Zirbel
-date: 2025/01/15
+date: 2025-01-15
 tags:
     - attack.credential-access
     - attack.t1003.001

@@ -128,3 +128,15 @@ def test_browser_checks_for_a_newer_stylesheet() -> None:
     assert first.headers["cache-control"] == "no-cache"
     assert again.status_code == 304
     assert again.headers["cache-control"] == "no-cache"
+
+
+def test_a_rule_without_level_and_status_has_a_page(monkeypatch, tmp_path: Path) -> None:
+    rule = yaml.safe_load((FIXTURES / "valid_rule.yml").read_text(encoding="utf-8"))
+    del rule["level"], rule["status"]
+    (tmp_path / "rule.yml").write_text(yaml.safe_dump(rule), encoding="utf-8")
+    _use_rules(monkeypatch, tmp_path)
+
+    assert "everity" not in client.get("/").text
+    page = client.get(f"/rules/{rule['id']}")
+    assert page.status_code == 200
+    assert "Severity" not in page.text

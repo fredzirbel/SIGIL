@@ -1,12 +1,12 @@
 title: Registry Run Key Persistence
 id: 5b227f38-15db-4baf-b9c3-65814e948a57
-status: stable
+status: experimental
 level: high
 description: >
     Detects modification of Windows Registry Run/RunOnce keys, a common
     persistence mechanism used by malware and threat actors.
 author: Fred Zirbel
-date: 2025/01/15
+date: 2025-01-15
 tags:
     - attack.persistence
     - attack.t1547.001

@@ -1,13 +1,13 @@
 title: Suspicious Outbound Connection from Scripting Engine
 id: c8e3ba41-7c5d-4e7e-99a1-d3f8e5b9a012
-status: test
+status: experimental
 level: medium
 description: >
     Detects outbound network connections initiated by Windows scripting
     engines (PowerShell, wscript, cscript, mshta), which may indicate
     command-and-control communication or payload delivery.
 author: Fred Zirbel
-date: 2025/01/15
+date: 2025-01-15
 tags:
     - attack.command-and-control
     - attack.t1071.001
