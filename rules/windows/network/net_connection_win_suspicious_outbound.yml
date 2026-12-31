@@ -1,13 +1,22 @@
 title: Suspicious Outbound Connection from Scripting Engine
 id: c8e3ba41-7c5d-4e7e-99a1-d3f8e5b9a012
+related:  # rules in the SigmaHQ collection, https://github.com/SigmaHQ/sigma
+    - id: 992a6cae-db6a-43c8-9cec-76d7195c96fc  # Outbound Network Connection Initiated By Script Interpreter
+      type: similar
+    - id: 1f21ec3f-810d-4b0e-8045-322202e22b4b  # Network Connection Initiated By PowerShell Process
+      type: similar
 status: experimental
 level: medium
 description: >
     Detects outbound network connections initiated by Windows scripting
     engines (PowerShell, wscript, cscript, mshta), which may indicate
     command-and-control communication or payload delivery.
+references:
+    - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+    - https://attack.mitre.org/techniques/T1071/001/
 author: Fred Zirbel
 date: 2025-01-15
+modified: 2026-12-31
 tags:
     - attack.command-and-control
     - attack.t1071.001
@@ -46,7 +55,15 @@ detection:
             - '172.31.'
             - '192.168.'
             - '127.'
-    condition: selection and not filter_internal
+            # IPv6 on the local network (fe80::/10) and in private networks (fc00::/7)
+            - 'fe80:'
+            - 'fc'
+            - 'fd'
+    filter_same_computer:
+        DestinationIp:
+            - '::1'
+            - '0:0:0:0:0:0:0:1'  # the same address, the way Sysmon writes it
+    condition: selection and not filter_internal and not filter_same_computer
 falsepositives:
     - Legitimate scripts communicating with external APIs
     - PowerShell-based monitoring tools
