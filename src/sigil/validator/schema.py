@@ -14,7 +14,7 @@ import yaml
 from pydantic import ValidationError
 
 from sigil.detection import parse_detection
-from sigil.models import SigmaRule, ValidationResult
+from sigil.models import RuleSeverity, RuleStatus, SigmaRule, ValidationResult
 
 # The tags that Sigma lists for ATT&CK: a tactic such as attack.initial-access, a technique such as
 # attack.t1059.001, or the ID of a group, software, data source, mitigation or asset.
@@ -23,9 +23,12 @@ ATTACK_TAG_RE = re.compile(
     r"^attack\.([a-z]+(-[a-z]+)*|t\d{4}(\.\d{3})?|(g|s|ds|m|a)\d{4})$", re.IGNORECASE,
 )
 
-REQUIRED_FIELDS = {"title", "id", "logsource", "detection", "level", "status"}
-VALID_STATUSES = {"experimental", "test", "stable"}
-VALID_LEVELS = {"informational", "low", "medium", "high", "critical"}
+# Sigma makes the id optional, but SIGIL needs it: a rule's sample logs and page go by its id.
+REQUIRED_FIELDS = ("title", "id", "logsource", "detection")
+CHOICES = {
+    "status": [status.value for status in RuleStatus],
+    "level": [level.value for level in RuleSeverity],
+}
 
 
 def validate_rule_file(path: Path) -> ValidationResult:
@@ -113,8 +116,8 @@ def _to_rule(raw: dict, path: Path) -> SigmaRule:
     return SigmaRule(
         title=raw["title"],
         id=raw["id"],
-        status=raw["status"],
-        level=raw["level"],
+        status=raw.get("status"),
+        level=raw.get("level"),
         description=raw.get("description", ""),
         author=raw.get("author", ""),
         date=str(raw.get("date", "")),
@@ -168,21 +171,20 @@ def _validate_fields(
     except ValueError:
         errors.append(f"Invalid UUID format for 'id': '{rule_id}'")
 
-    # Status enum
-    status = str(raw.get("status"))
-    if status not in VALID_STATUSES:
-        errors.append(f"Invalid status '{status}'. Must be one of: {', '.join(VALID_STATUSES)}")
+    for field, choices in CHOICES.items():
+        if field not in raw:
+            warnings.append(f"Missing '{field}'. Sigma allows that, but readers will look for it")
+        elif raw[field] not in choices:
+            errors.append(f"Invalid {field} '{raw[field]}'. Must be one of: {', '.join(choices)}")
 
-    # Level enum
-    level = str(raw.get("level"))
-    if level not in VALID_LEVELS:
-        errors.append(f"Invalid level '{level}'. Must be one of: {', '.join(VALID_LEVELS)}")
+    if "date" in raw and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(raw["date"])):
+        warnings.append(f"Sigma writes a date as YYYY-MM-DD, not '{raw['date']}'")
 
-    # Logsource must have at least category or product
+    # A log source is named by at least one of these
     logsource = raw.get("logsource", {})
     if isinstance(logsource, dict):
-        if not logsource.get("category") and not logsource.get("product"):
-            warnings.append("Logsource should specify 'category' or 'product'")
+        if not any(logsource.get(key) for key in ("category", "product", "service")):
+            warnings.append("Logsource should specify 'category', 'product' or 'service'")
     else:
         errors.append("'logsource' must be a mapping")
 

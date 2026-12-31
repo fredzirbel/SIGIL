@@ -1,13 +1,13 @@
 title: AWS Root Account Console Login
 id: b7f3d0a2-e4c8-4916-a5b7-8d2f1c3e9a45
-status: stable
+status: experimental
 level: critical
 description: >
     Detects console login events for the AWS root account. Root account
     usage should be minimized per CIS AWS Foundations Benchmark and
     indicates potential account compromise or policy violation.
 author: Fred Zirbel
-date: 2025/01/15
+date: 2025-01-15
 tags:
     - attack.initial-access
     - attack.t1078.004

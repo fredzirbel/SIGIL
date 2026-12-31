@@ -35,7 +35,7 @@
     <h2>What the rule looks for</h2>
     <dl class="facts">
         <dt>Reads</dt><dd>{{ source }}</dd>
-        <dt>Severity</dt><dd>{{ rule.level.value | capitalize }}</dd>
+        {% if rule.level %}<dt>Severity</dt><dd>{{ rule.level.value | capitalize }}</dd>{% endif %}
         {% if techniques %}
         <dt>ATT&amp;CK</dt><dd>{% for id, name, path in techniques %}<a href="https://attack.mitre.org/techniques/{{ path }}/">{{ id }}{{ " " ~ name if name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
             <span class="note">MITRE's catalog of what attackers do</span></dd>

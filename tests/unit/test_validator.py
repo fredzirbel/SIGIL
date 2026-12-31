@@ -130,3 +130,20 @@ def test_bundled_rules_have_no_warnings() -> None:
     rules = Path(__file__).resolve().parents[2] / "rules"
 
     assert [w for result in validate_directory(rules) for w in result.warnings] == []
+
+
+@pytest.mark.parametrize(("old", "new", "warning"), [
+    ("status: test", "status: deprecated", None),
+    ("status: test", "status: unsupported", None),
+    ("category: process_creation", "service: sysmon", None),
+    ("status: test\n", "", "Missing 'status'"),
+    ("level: medium\n", "", "Missing 'level'"),
+    ("2025-01-01", "2025/01/01", "YYYY-MM-DD"),
+])
+def test_what_sigma_allows_is_valid(
+    tmp_path: Path, old: str, new: str, warning: str | None,
+) -> None:
+    result = validate_rule_file(_write(tmp_path / "rule.yml", old, new))
+
+    assert result.valid
+    assert [warning in w for w in result.warnings] == ([True] if warning else [])

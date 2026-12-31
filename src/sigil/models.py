@@ -18,6 +18,8 @@ class RuleStatus(str, Enum):
     EXPERIMENTAL = "experimental"
     TEST = "test"
     STABLE = "stable"
+    DEPRECATED = "deprecated"
+    UNSUPPORTED = "unsupported"
 
 
 class RuleSeverity(str, Enum):
@@ -35,8 +37,8 @@ class SigmaRule(BaseModel):
 
     title: str
     id: str
-    status: RuleStatus
-    level: RuleSeverity
+    status: RuleStatus | None = None
+    level: RuleSeverity | None = None
     description: str = ""
     author: str = ""
     date: str = ""
