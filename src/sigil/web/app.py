@@ -70,12 +70,24 @@ def _test_status(check: ValidationResult, logs: list[SampleLog]) -> tuple[str, s
         results = evaluate_rule(check.rule, logs)
     except ValueError:
         return "unsure", "Can't be tested here"
-    correct = sum(r.actual_match == r.expected_match for r in results)
-    if correct < len(results):
-        return "bad", f"{len(results) - correct} of {len(results)} tests fail"
-    if not any(r.expected_match for r in results):
+    attacks = [r.actual_match for r in results if r.expected_match]
+    others = [r.actual_match for r in results if not r.expected_match]
+    missed, false_alarms = attacks.count(False), others.count(True)
+    failures = []
+    if missed:
+        failures.append(f"misses {missed} of {_count(len(attacks), 'attack')}")
+    if false_alarms:
+        failures.append(f"raises {_count(false_alarms, 'false alarm')}")
+    if failures:
+        return "bad", " and ".join(failures).capitalize()
+    if not attacks:
         return "unsure", "Not tested"
-    return "fine", f"{correct} of {len(results)} tests pass"
+    ignored = f", ignores {_count(len(others), 'other event')}" if others else ""
+    return "fine", f"Finds {_count(len(attacks), 'attack')}{ignored}"
+
+
+def _count(number: int, thing: str) -> str:
+    return f"{number} {thing}" if number == 1 else f"{number} {thing}s"
 
 
 @app.get("/", response_class=HTMLResponse)

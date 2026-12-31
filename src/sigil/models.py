@@ -46,6 +46,7 @@ class SigmaRule(BaseModel):
     detection: dict
     tags: list[str] = Field(default_factory=list)
     falsepositives: list[str] = Field(default_factory=list)
+    references: list[str] = Field(default_factory=list)
     file_path: str = ""
 
 
