@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "Windows Installer finishes its work after the next restart - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "registry_set",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\SysWOW64\\msiexec.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce\\FinishInstall",
+            "Details": "C:\\Program Files (x86)\\ScanTool\\finish.exe",
+            "User": "NT AUTHORITY\\SYSTEM"
+        }
+    ]
+}

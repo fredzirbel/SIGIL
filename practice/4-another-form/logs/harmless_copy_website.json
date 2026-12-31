@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "An admin copies a website to another server - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "linux"
+        }
+    },
+    "events": [
+        {
+            "Image": "/usr/bin/rsync",
+            "CommandLine": "rsync -av -e ssh /srv/www/ admin@10.0.0.30:/srv/www/",
+            "ParentImage": "/bin/bash",
+            "User": "admin"
+        }
+    ]
+}

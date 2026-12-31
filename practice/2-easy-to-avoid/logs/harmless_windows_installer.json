@@ -1,0 +1,24 @@
+{
+    "metadata": {
+        "description": "Windows Installer adds two programs that the company uses - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "registry_set",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\msiexec.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\BackupAgent",
+            "Details": "C:\\Program Files\\BackupAgent\\agent.exe",
+            "User": "NT AUTHORITY\\SYSTEM"
+        },
+        {
+            "Image": "C:\\Windows\\SysWOW64\\msiexec.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\ScanTool",
+            "Details": "C:\\Program Files (x86)\\ScanTool\\scan.exe",
+            "User": "NT AUTHORITY\\SYSTEM"
+        }
+    ]
+}

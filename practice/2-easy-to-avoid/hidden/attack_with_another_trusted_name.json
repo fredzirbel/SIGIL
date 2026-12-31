@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "An attacker borrows another name that people trust - malicious",
+        "should_match_rules": [
+            "5b227f38-15db-4baf-b9c3-65814e948a57"
+        ],
+        "log_source": {
+            "category": "registry_set",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Users\\Public\\msiexec.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\Sync",
+            "Details": "C:\\Users\\Public\\sync.exe",
+            "User": "CORP\\jsmith"
+        }
+    ]
+}

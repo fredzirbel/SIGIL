@@ -1,8 +1,8 @@
 """Microsoft Sentinel KQL converter using the pySigma Kusto backend.
 
 Most rules go through the Sentinel ASIM pipeline, which maps Sigma fields to
-Microsoft's normalized tables. Three things need extra care here, all of them
-found or checked in a real workspace (see sentinel-lab/):
+Microsoft's normalized tables. Some things need extra care here. All but the last
+were found or checked in a real workspace (see sentinel-lab/):
 
 - The pipeline calls ``imProcessCreate`` and similar functions. A new workspace
   doesn't have them, only Microsoft's built-in ones such as ``_Im_ProcessEvent``.
@@ -10,6 +10,7 @@ found or checked in a real workspace (see sentinel-lab/):
   ``SrcProcessName``. Only some sources fill that column. All of them fill
   ``SrcAppName``: Defender with "powershell.exe", others with the whole path.
 - The pipeline has no table for AWS CloudTrail.
+- The pipeline doesn't say that a registry_set rule is only about values that are set.
 """
 
 from __future__ import annotations
@@ -140,10 +141,15 @@ def _build(
 def _convert_asim(rule: PySigmaRule) -> list[str]:
     """Convert with the ASIM pipeline, and call the functions that every workspace has."""
     queries = KustoBackend(processing_pipeline=sentinel_asim_pipeline()).convert_rule(rule)
+    # _Im_RegistryEvent also lists keys that are only created or deleted.
+    only_set = rule.logsource.category == "registry_set"
     built_in = []
     for query in queries:
         name, line_break, rest = query.partition("\n")
-        built_in.append(_BUILT_IN.get(name.strip(), name) + line_break + rest)
+        table = _BUILT_IN.get(name.strip(), name)
+        if only_set:
+            table += '\n| where EventType == "RegistryValueSet"'
+        built_in.append(table + line_break + rest)
     return built_in
 
 

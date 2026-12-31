@@ -125,6 +125,7 @@ def _to_rule(raw: dict, path: Path) -> SigmaRule:
         detection=raw["detection"],
         tags=raw.get("tags", []),
         falsepositives=raw.get("falsepositives", []),
+        references=raw.get("references") or [],
         file_path=str(path),
     )
 

@@ -1,0 +1,33 @@
+{
+    "metadata": {
+        "description": "Recorded in a lab: a script in cscript.exe connects to its own computer over IPv6 - no outbound connection",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "network_connection",
+            "product": "windows"
+        },
+        "source": "https://github.com/SigmaHQ/sigma/blob/a75d8c60219e454740c88a104b2526ad94bb03ba/regression_data/rules/windows/network_connection/net_connection_win_wscript_cscript_local_connection/08249dc0-a28d-4555-8ba5-9255a198e08c.json"
+    },
+    "events": [
+        {
+            "RuleName": "technique_id=T1202,technique_name=Indirect Command Execution",
+            "UtcTime": "2026-08-30 09:04:39.123",
+            "ProcessGuid": "570E49AA-F226-6A93-9301-000000001500",
+            "ProcessId": 6864,
+            "Image": "C:\\Windows\\System32\\cscript.exe",
+            "User": "SigmaCatchVm\\frack113",
+            "Protocol": "tcp",
+            "Initiated": "true",
+            "SourceIsIpv6": "true",
+            "SourceIp": "0:0:0:0:0:0:0:1",
+            "SourceHostname": "-",
+            "SourcePort": "58837",
+            "SourcePortName": "-",
+            "DestinationIsIpv6": "true",
+            "DestinationIp": "0:0:0:0:0:0:0:1",
+            "DestinationHostname": "-",
+            "DestinationPort": "47001",
+            "DestinationPortName": "-"
+        }
+    ]
+}

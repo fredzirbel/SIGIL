@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "A file from an email makes itself start at every sign-in - malicious",
+        "should_match_rules": [
+            "5b227f38-15db-4baf-b9c3-65814e948a57"
+        ],
+        "log_source": {
+            "category": "registry_set",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Users\\Public\\invoice.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\Updater",
+            "Details": "C:\\Users\\Public\\invoice.exe",
+            "User": "CORP\\jsmith"
+        }
+    ]
+}

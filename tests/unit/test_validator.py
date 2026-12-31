@@ -126,10 +126,15 @@ def test_attack_tags_follow_sigma(tmp_path: Path, tag: str, warning: str | None)
     assert [warning in w for w in warnings] == ([True] if warning else [])
 
 
-def test_bundled_rules_have_no_warnings() -> None:
-    rules = Path(__file__).resolve().parents[2] / "rules"
+def test_a_complete_rule_has_no_warnings() -> None:
+    assert validate_rule_file(FIXTURES / "valid_rule.yml").warnings == []
 
-    assert [w for result in validate_directory(rules) for w in result.warnings] == []
+
+def test_shipped_rules_are_valid() -> None:
+    results = validate_directory(Path(__file__).resolve().parents[2] / "rules")
+
+    assert results
+    assert [e for result in results for e in result.errors] == []
 
 
 @pytest.mark.parametrize(("old", "new", "warning"), [

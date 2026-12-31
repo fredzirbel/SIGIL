@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "ProcDump copies the memory of LSASS to a file - malicious",
+        "should_match_rules": [
+            "9fe5a108-2d78-441e-83b3-5d3c8a7e15d4"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Temp\\procdump.exe",
+            "CommandLine": "procdump.exe -accepteula -ma lsass.exe C:\\Temp\\out.dmp",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

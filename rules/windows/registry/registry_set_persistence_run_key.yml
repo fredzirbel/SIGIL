@@ -1,12 +1,21 @@
 title: Registry Run Key Persistence
 id: 5b227f38-15db-4baf-b9c3-65814e948a57
+related:  # rules in the SigmaHQ collection, https://github.com/SigmaHQ/sigma
+    - id: 20f0ee37-5942-4e45-b7d5-c5b5db9df5cd  # CurrentVersion Autorun Keys Modification
+      type: similar
+    - id: 02ee49e2-e294-4d0f-9278-f5b3212fc588  # New RUN Key Pointing to Suspicious Folder
+      type: similar
 status: experimental
 level: high
 description: >
     Detects modification of Windows Registry Run/RunOnce keys, a common
     persistence mechanism used by malware and threat actors.
+references:
+    - https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys
+    - https://attack.mitre.org/techniques/T1547/001/
 author: Fred Zirbel
 date: 2025-01-15
+modified: 2026-12-31
 tags:
     - attack.persistence
     - attack.t1547.001

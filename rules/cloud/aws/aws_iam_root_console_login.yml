@@ -1,13 +1,20 @@
 title: AWS Root Account Console Login
 id: b7f3d0a2-e4c8-4916-a5b7-8d2f1c3e9a45
+related:  # rules in the SigmaHQ collection, https://github.com/SigmaHQ/sigma
+    - id: 8ad1600d-e9dc-4251-b0ee-a65268f29add  # AWS Root Credentials
+      type: similar
 status: experimental
 level: critical
 description: >
     Detects console login events for the AWS root account. Root account
     usage should be minimized per CIS AWS Foundations Benchmark and
     indicates potential account compromise or policy violation.
+references:
+    - https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html
+    - https://attack.mitre.org/techniques/T1078/004/
 author: Fred Zirbel
 date: 2025-01-15
+modified: 2026-12-31
 tags:
     - attack.initial-access
     - attack.t1078.004

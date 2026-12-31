@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,7 @@
     <a href="/" class="brand"><img src="/static/favicon.svg" alt="" width="26" height="26">SIGIL</a>
     <nav aria-label="Pages">
         {% for path, name in (("/", "Rules"), ("/coverage", "Coverage")) %}
-        <a href="{{ path }}"{% if request.url.path == path %} aria-current="page"{% endif %}>{{ name }}</a>
+        <a href="{{ path }}"{% if request.url.path == path %} aria-current="page"{% elif path == "/" and request.url.path.startswith("/rules/") %} aria-current="true"{% endif %}>{{ name }}</a>
         {% endfor %}
     </nav>
     <button id="theme-toggle" type="button"><span class="to-dark">Dark mode</span><span class="to-light">Light mode</span></button>

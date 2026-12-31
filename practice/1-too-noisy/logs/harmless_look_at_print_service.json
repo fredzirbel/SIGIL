@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "An admin checks if the print service runs - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "CommandLine": "powershell.exe -Command \"Get-Service Spooler\"",
+            "ParentImage": "C:\\Windows\\explorer.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

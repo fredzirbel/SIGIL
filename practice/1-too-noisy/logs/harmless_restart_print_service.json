@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "An admin restarts the print service, and PowerShell asks before it does so - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "CommandLine": "powershell.exe -Command \"Restart-Service Spooler -Confirm -Verbose\"",
+            "ParentImage": "C:\\Windows\\explorer.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

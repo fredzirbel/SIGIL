@@ -6,7 +6,8 @@ Sample log files are JSON with this structure:
         "metadata": {
             "description": "...",
             "should_match_rules": ["rule-uuid-1", "rule-uuid-2"],
-            "log_source": {"category": "process_creation", "product": "windows"}
+            "log_source": {"category": "process_creation", "product": "windows"},
+            "source": "https://..."
         },
         "events": [
             {"CommandLine": "...", "Image": "...", ...},
@@ -15,7 +16,8 @@ Sample log files are JSON with this structure:
     }
 
 If should_match_rules is empty or omitted, the log is treated as benign
-(rules should NOT match these events).
+(rules should NOT match these events). "source" is the address of a recorded
+event. Leave it out for events that you made up.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ class SampleLog:
     should_match_rules: list[str] = field(default_factory=list)
     log_source: dict = field(default_factory=dict)
     events: list[dict] = field(default_factory=list)
+    source: str = ""
 
 
 def load_sample_log(path: Path) -> SampleLog:
@@ -64,6 +67,8 @@ def load_sample_log(path: Path) -> SampleLog:
         raise ValueError(f"{path.name}: 'metadata' needs a 'log_source', such as a category")
     if not isinstance(metadata.get("should_match_rules", []), list):
         raise ValueError(f"{path.name}: 'should_match_rules' must be a list of rule ids")
+    if not isinstance(metadata.get("source", ""), str):
+        raise ValueError(f"{path.name}: 'source' must be the address of a recorded event")
 
     return SampleLog(
         file_path=str(path),
@@ -71,6 +76,7 @@ def load_sample_log(path: Path) -> SampleLog:
         should_match_rules=metadata.get("should_match_rules", []),
         log_source=metadata["log_source"],
         events=events,
+        source=metadata.get("source", ""),
     )
 
 

@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "The software of a printer updates itself - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "registry_set",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Program Files\\ExamplePrinter\\Installer\\setup.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\PrinterStatus",
+            "Details": "C:\\Program Files\\ExamplePrinter\\status.exe",
+            "User": "NT AUTHORITY\\SYSTEM"
+        }
+    ]
+}

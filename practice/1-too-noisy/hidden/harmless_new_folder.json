@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "An admin makes a shared folder for a customer - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "CommandLine": "powershell.exe -Command \"New-Item -Path C:\\Shares\\LawFirm -ItemType Directory\"",
+            "ParentImage": "C:\\Windows\\explorer.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

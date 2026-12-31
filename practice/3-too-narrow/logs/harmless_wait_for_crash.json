@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "description": "ProcDump waits until the company's own program crashes - benign",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        }
+    },
+    "events": [
+        {
+            "Image": "C:\\Tools\\procdump64.exe",
+            "CommandLine": "procdump64.exe -e -w orderservice.exe C:\\Dumps",
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "User": "CORP\\admin"
+        }
+    ]
+}

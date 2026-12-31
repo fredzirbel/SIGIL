@@ -1,12 +1,21 @@
 title: LSASS Memory Access via Suspicious Process
 id: 9fe5a108-2d78-441e-83b3-5d3c8a7e15d4
+related:  # rules in the SigmaHQ collection, https://github.com/SigmaHQ/sigma
+    - id: 5afee48e-67dd-4e03-a783-f74259dcf998  # Potential LSASS Process Dump Via Procdump
+      type: similar
+    - id: 646ea171-dded-4578-8a4d-65e9822892e3  # Process Memory Dump Via Comsvcs.DLL
+      type: similar
 status: experimental
 level: critical
 description: >
     Detects processes accessing LSASS memory, commonly associated with
     credential dumping tools like Mimikatz, ProcDump, and comsvcs.dll.
+references:
+    - https://learn.microsoft.com/en-us/sysinternals/downloads/procdump
+    - https://attack.mitre.org/techniques/T1003/001/
 author: Fred Zirbel
 date: 2025-01-15
+modified: 2026-12-31
 tags:
     - attack.credential-access
     - attack.t1003.001

@@ -3,11 +3,12 @@
 from pathlib import Path
 
 from sigil.models import TestVerdict
-from sigil.tester.engine import evaluate_rule, evaluate_ruleset
-from sigil.tester.log_loader import load_sample_log
+from sigil.tester.engine import evaluate_rule, evaluate_ruleset, missing_rules
+from sigil.tester.log_loader import SampleLog, load_sample_log
 from sigil.validator.schema import parse_rule_file
 
 RULES_DIR = Path(__file__).resolve().parent.parent.parent / "rules"
+FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "sample_rules"
 SAMPLE_LOGS_DIR = Path(__file__).resolve().parent.parent.parent / "sample_logs"
 
 
@@ -137,3 +138,27 @@ class TestBulkTesting:
         assert fn_count == 0, (
             f"Found {fn_count} false negatives — rules failed to detect expected threats"
         )
+
+
+class TestMissingRules:
+    """A sample log may expect a rule that is gone."""
+
+    def test_one_message_for_each_missing_id(self) -> None:
+        rule = parse_rule_file(FIXTURES / "valid_rule.yml")
+        logs = [
+            SampleLog("logs/a.json", "", ["gone", rule.id]),
+            SampleLog("logs/b.json", "", ["gone", "typo"]),
+            SampleLog("logs/c.json", "", []),
+        ]
+
+        assert missing_rules([rule], logs) == [
+            "No valid rule has the id gone, but these samples expect it: a.json, b.json. "
+            "Was the rule deleted, or is the id mistyped?",
+            "No valid rule has the id typo, but these samples expect it: b.json. "
+            "Was the rule deleted, or is the id mistyped?",
+        ]
+
+    def test_nothing_is_missing(self) -> None:
+        rule = parse_rule_file(FIXTURES / "valid_rule.yml")
+
+        assert missing_rules([rule], [SampleLog("a.json", "", [rule.id])]) == []

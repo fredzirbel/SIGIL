@@ -1,12 +1,19 @@
 title: Mimikatz Credential Dumping Execution
 id: a642964e-bead-4bed-8910-1bb4f31903f4
+related:  # rules in the SigmaHQ collection, https://github.com/SigmaHQ/sigma
+    - id: a642964e-bead-4bed-8910-1bb4d63e3b4d  # HackTool - Mimikatz Execution
+      type: derived
 status: experimental
 level: critical
 description: >
     Detects execution of Mimikatz or commands commonly associated with
     Mimikatz credential dumping activity.
-author: Fred Zirbel
+references:
+    - https://github.com/gentilkiwi/mimikatz/wiki
+    - https://attack.mitre.org/techniques/T1003/001/
+author: Fred Zirbel, based on a SigmaHQ rule by Teymur Kheirkhabarov, oscd.community, David ANDRE, Tim Shelton
 date: 2025-01-15
+modified: 2026-12-31
 tags:
     - attack.credential-access
     - attack.t1003.001

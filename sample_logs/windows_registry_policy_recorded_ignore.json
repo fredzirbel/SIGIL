@@ -1,0 +1,24 @@
+{
+    "metadata": {
+        "description": "Recorded in a lab: reg.exe weakens a security setting, as the BlackByte ransomware does. Suspicious, but it is not a Run key, so no rule here should find it",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "registry_set",
+            "product": "windows"
+        },
+        "source": "https://github.com/SigmaHQ/sigma/blob/a75d8c60219e454740c88a104b2526ad94bb03ba/regression_data/rules-emerging-threats/2021/Malware/BlackByte/registry_set_win_malware_blackbyte_privesc_registry/83314318-052a-4c90-a1ad-660ece38d276.json"
+    },
+    "events": [
+        {
+            "RuleName": "technique_id=T1548.002,technique_name=Bypass User Access Control",
+            "EventType": "SetValue",
+            "UtcTime": "2026-08-07 11:26:14.297",
+            "ProcessGuid": "570E49AA-C0D6-6A75-AC03-000000001300",
+            "ProcessId": 8968,
+            "Image": "C:\\WINDOWS\\system32\\reg.exe",
+            "TargetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\\LocalAccountTokenFilterPolicy",
+            "Details": "DWORD (0x00000001)",
+            "User": "SigmaCatchVm\\frack113"
+        }
+    ]
+}

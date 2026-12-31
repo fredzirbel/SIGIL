@@ -6,6 +6,7 @@ covers the logic of a rule. It can't show what a query finds in a real workspace
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from sigil.detection import matches, parse_detection
@@ -64,15 +65,40 @@ def evaluate_rule(
     return results
 
 
+def missing_rules(rules: Iterable[SigmaRule], logs: list[SampleLog]) -> list[str]:
+    """Find the rules that a sample log expects but that don't exist.
+
+    Args:
+        rules: The valid rules.
+        logs: The sample logs that name rules in should_match_rules.
+
+    Returns:
+        One message for each missing id, with the names of its sample files.
+    """
+    known = {rule.id for rule in rules}
+    samples: dict[str, list[str]] = {}
+    for log in logs:
+        for rule_id in dict.fromkeys(map(str, log.should_match_rules)):
+            if rule_id not in known:
+                samples.setdefault(rule_id, []).append(Path(log.file_path).name)
+    return [
+        f"No valid rule has the id {rule_id}, but these samples expect it: {', '.join(names)}. "
+        "Was the rule deleted, or is the id mistyped?"
+        for rule_id, names in samples.items()
+    ]
+
+
 def evaluate_ruleset(
     rules_dir: Path,
     logs_dir: Path,
+    part: bool = False,
 ) -> tuple[list[TestResult], list[str]]:
     """Test all rules in a directory against all sample logs.
 
     Args:
         rules_dir: Directory containing Sigma YAML rule files.
         logs_dir: Directory containing sample log JSON files.
+        part: The directory holds only a part of the rules, so don't report missing ones.
 
     Returns:
         The results, and a list of problems: everything that could not be read or
@@ -84,6 +110,8 @@ def evaluate_ruleset(
     checked = validate_directory(rules_dir)
     if not checked:
         problems.append(f"No .yml rule files in {rules_dir}")
+    elif not part:
+        problems.extend(missing_rules([c.rule for c in checked if c.rule], sample_logs))
 
     for check in checked:
         name = Path(check.rule_path).name

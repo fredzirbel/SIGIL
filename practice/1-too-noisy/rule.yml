@@ -1,0 +1,45 @@
+title: PowerShell Download Cradle Detection
+id: 3b6ab547-1503-4a73-a9af-32c7aa2b473a
+related:  # rules in the SigmaHQ collection, https://github.com/SigmaHQ/sigma
+    - id: 3b6ab547-8ec2-4991-b9d2-2b06702a48d7  # PowerShell Download Pattern
+      type: derived
+status: experimental
+level: high
+description: >
+    Detects PowerShell commands commonly used to download and execute
+    payloads from remote servers (download cradles).
+references:
+    - https://hatching.io/blog/powershell-analysis/
+    - https://attack.mitre.org/techniques/T1059/001/
+    - https://attack.mitre.org/techniques/T1105/
+author: Fred Zirbel, based on a SigmaHQ rule by Florian Roth (Nextron Systems), oscd.community, Jonhnathan Ribeiro
+date: 2025-01-15
+modified: 2026-12-31
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.t1105
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+    selection_commands:
+        CommandLine|contains:
+            - 'Invoke-WebRequest'
+            - 'IWR '
+            - 'Invoke-RestMethod'
+            - 'IRM '
+            - 'wget '
+            - 'curl '
+            - 'Net.WebClient'
+            - 'DownloadString'
+            - 'DownloadFile'
+            - 'Start-BitsTransfer'
+    condition: selection_img and selection_commands
+falsepositives:
+    - Legitimate PowerShell scripts that download files from trusted sources
+    - System administrators using PowerShell for patch management

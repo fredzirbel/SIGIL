@@ -1,0 +1,38 @@
+{
+    "metadata": {
+        "description": "Recorded in a lab: a scheduled task is deleted. Suspicious, but no rule here looks for it, and no task is created",
+        "should_match_rules": [],
+        "log_source": {
+            "category": "process_creation",
+            "product": "windows"
+        },
+        "source": "https://github.com/SigmaHQ/sigma/blob/a75d8c60219e454740c88a104b2526ad94bb03ba/regression_data/rules/windows/process_creation/proc_creation_win_schtasks_delete/dbc1f800-0fe0-4bc0-9c66-292c2abe3f78.json"
+    },
+    "events": [
+        {
+            "RuleName": "-",
+            "UtcTime": "2026-03-11 05:50:15.010",
+            "ProcessGuid": "0197231E-0297-69B1-A51A-000000000800",
+            "ProcessId": 3824,
+            "Image": "C:\\Windows\\System32\\schtasks.exe",
+            "FileVersion": "10.0.26100.1 (WinBuild.160101.0800)",
+            "Description": "Task Scheduler Configuration Tool",
+            "Product": "Microsoft® Windows® Operating System",
+            "Company": "Microsoft Corporation",
+            "OriginalFileName": "schtasks.exe",
+            "CommandLine": "schtasks  /delete /f /tn \"\\Microsoft\\Windows\\SystemRestore\\SR\"",
+            "CurrentDirectory": "C:\\Windows\\System32\\",
+            "User": "swachchhanda\\xodih",
+            "LogonGuid": "0197231E-AB9F-67AA-4C14-030000000000",
+            "LogonId": "0x3144c",
+            "TerminalSessionId": 1,
+            "IntegrityLevel": "High",
+            "Hashes": "MD5=F6A8EAD7A0201CD4B70BC27880EF5D90,SHA256=50D05E4D9CACE1FE8620CE95DDEA9978B26987787A0FFBCFEF4C25381DB9BB79,IMPHASH=15B98131447F3FE7853021D3B8BDBE26",
+            "ParentProcessGuid": "0197231E-5098-69AE-5814-000000000800",
+            "ParentProcessId": 15816,
+            "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+            "ParentCommandLine": "cmd.exe",
+            "ParentUser": "swachchhanda\\xodih"
+        }
+    ]
+}

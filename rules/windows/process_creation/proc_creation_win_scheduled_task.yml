@@ -1,12 +1,19 @@
 title: Scheduled Task Creation via Command Line
 id: 7dcd1a10-f2c5-4927-abc6-1a27e4a5a428
+related:  # rules in the SigmaHQ collection, https://github.com/SigmaHQ/sigma
+    - id: 92626ddd-662c-49e3-ac59-f6535f12d189  # Scheduled Task Creation Via Schtasks.EXE
+      type: similar
 status: experimental
 level: medium
 description: >
     Detects creation of scheduled tasks via schtasks.exe, commonly used
     by adversaries for persistence and execution of malicious payloads.
+references:
+    - https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create
+    - https://attack.mitre.org/techniques/T1053/005/
 author: Fred Zirbel
 date: 2025-01-15
+modified: 2026-12-31
 tags:
     - attack.persistence
     - attack.execution

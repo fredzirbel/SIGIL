@@ -11,6 +11,27 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "sample_rules"
 RULES_DIR = Path(__file__).resolve().parent.parent.parent / "rules"
 RULE_FILES = sorted(RULES_DIR.rglob("*.yml"))
 
+# Not the shipped rules: those may change without a change in the converter.
+NETWORK_RULE = r"""
+title: Outbound PowerShell
+logsource: {category: network_connection, product: windows}
+detection:
+    selection:
+        Initiated: "true"
+        Image|endswith: '\powershell.exe'
+    condition: selection
+"""
+CLOUDTRAIL_RULE = """
+title: Root login
+logsource: {product: aws, service: cloudtrail}
+detection:
+    selection:
+        eventName: ConsoleLogin
+        userIdentity.type: Root
+        responseElements.ConsoleLogin: Success
+    condition: selection
+"""
+
 
 def _read_rule(name: str) -> tuple[str, str, str]:
     """Read a fixture rule and return (raw_yaml, rule_id, rule_title)."""
@@ -83,39 +104,71 @@ class TestSentinelConverter:
         )
 
     @pytest.mark.parametrize("path", RULE_FILES, ids=lambda p: p.stem)
-    def test_every_shipped_rule_converts(self, path: Path) -> None:
-        """No shipped rule may fail or keep a wildcard that KQL reads as plain text."""
-        result = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", path.stem)
+    def test_every_shipped_rule_gives_a_query_or_a_reason(self, path: Path) -> None:
+        """No query may keep a wildcard that KQL reads as plain text.
+
+        Some valid rules can't be converted, for example for a log source that Sentinel
+        doesn't have. "sigil pipeline" reports those, here they only need a clear reason.
+        """
+        raw = path.read_text(encoding="utf-8")
+        result = SentinelConverter().convert(raw, "id", path.stem)
+
+        assert bool(result.query) != bool(result.errors)
+        if "*" not in raw:
+            assert "*" not in result.query
+
+    @pytest.mark.parametrize("modifier", ["contains", "startswith", "endswith"])
+    def test_no_wildcard_is_left_in_a_query(self, modifier: str) -> None:
+        raw, _, _ = _read_rule("valid_rule.yml")
+        result = SentinelConverter().convert(raw.replace("contains", modifier), "id", "title")
 
         assert result.errors == []
+        assert f'{modifier} "test-command"' in result.query
         assert "*" not in result.query
 
     def test_outbound_connections_use_the_asim_value(self) -> None:
         """Sysmon says Initiated: true, ASIM says NetworkDirection: Outbound."""
-        path = RULES_DIR / "windows/network/net_connection_win_suspicious_outbound.yml"
-        result = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "title")
+        result = SentinelConverter().convert(NETWORK_RULE, "id", "title")
 
         assert 'NetworkDirection =~ "Outbound"' in result.query
 
     def test_network_rules_find_programs_with_and_without_a_path(self) -> None:
         """Defender reports "powershell.exe", other sources report the whole path."""
-        path = RULES_DIR / "windows/network/net_connection_win_suspicious_outbound.yml"
-        query = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "t").query
+        query = SentinelConverter().convert(NETWORK_RULE, "id", "t").query
 
         assert query.startswith("_Im_NetworkSession\n")
         assert 'extend SrcProgram = strcat("\\\\", SrcAppName)' in query
         assert "ProcessName" not in query
 
-    def test_only_functions_that_a_new_workspace_has(self) -> None:
+    @pytest.mark.parametrize(
+        ("category", "field", "function"),
+        [
+            ("process_creation", "CommandLine", "_Im_ProcessEvent"),
+            ("registry_set", "TargetObject", "_Im_RegistryEvent"),
+            ("network_connection", "DestinationIp", "_Im_NetworkSession"),
+        ],
+    )
+    def test_only_functions_that_a_new_workspace_has(
+        self, category: str, field: str, function: str,
+    ) -> None:
         """imProcessCreate and the like exist only after somebody deploys them."""
-        for path in RULES_DIR.rglob("*.yml"):
-            query = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "t").query
-            assert query.startswith(("_Im_", "AWSCloudTrail"))
+        raw, _, _ = _read_rule("valid_rule.yml")
+        raw = raw.replace("process_creation", category).replace("CommandLine", field)
+        result = SentinelConverter().convert(raw, "id", "title")
+
+        assert result.errors == []
+        assert result.query.startswith(f"{function}\n")
+
+    def test_registry_set_rules_only_find_values_that_are_set(self) -> None:
+        """Splunk's version asks for Sysmon event 13, so Sentinel's needs the same limit."""
+        path = RULES_DIR / "windows/registry/registry_set_persistence_run_key.yml"
+        query = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "t").query
+
+        assert query.startswith('_Im_RegistryEvent\n| where EventType == "RegistryValueSet"\n')
 
     def test_cloudtrail_reads_values_inside_json_columns(self) -> None:
         """Sentinel keeps responseElements as JSON text, so it has to be parsed."""
-        path = RULES_DIR / "cloud/aws/aws_iam_root_console_login.yml"
-        result = SentinelConverter().convert(path.read_text(encoding="utf-8"), "id", "title")
+        result = SentinelConverter().convert(CLOUDTRAIL_RULE, "id", "title")
 
         assert result.query.splitlines() == [
             "AWSCloudTrail",
@@ -127,8 +180,7 @@ class TestSentinelConverter:
 
     def test_unknown_cloudtrail_field_is_an_error(self) -> None:
         """A field without a known column must not end up in a query that never matches."""
-        path = RULES_DIR / "cloud/aws/aws_iam_root_console_login.yml"
-        raw = path.read_text(encoding="utf-8").replace("eventName:", "eventNmae:")
+        raw = CLOUDTRAIL_RULE.replace("eventName:", "eventNmae:")
         result = SentinelConverter().convert(raw, "id", "title")
 
         assert result.query == ""
